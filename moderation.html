@@ -78,10 +78,11 @@ const maj = (table, id, corps) => appel(`/rest/v1/${table}?id=eq.${id}`, "PATCH"
 function section(titre, cartes, vide) { return el("section", {}, el("h2", { textContent: titre }), ...(cartes.length ? cartes : [el("p", { textContent: vide })])); }
 async function afficher() {
   if (!await (await appel("/rest/v1/rpc/est_moderateur", "POST", {})).json()) { sortir(); throw new Error("Ce compte n'a pas accès à la modération : relancez mise-a-jour-2.sql avec le bon e-mail."); }
-  const [lieux, photos, sig] = await Promise.all([
+  const [lieux, photos, sig, err] = await Promise.all([
     lire("lieux?statut=eq.en_attente&order=cree_le&limit=100"),
     lire("photos?select=*,lieux(nom,type,latitude,longitude)&statut=eq.en_attente&order=cree_le&limit=30"),
-    lire("signalements?select=*,lieux(nom,type,latitude,longitude)&order=cree_le.desc&limit=50")]);
+    lire("signalements?select=*,lieux(nom,type,latitude,longitude)&order=cree_le.desc&limit=50"),
+    lire("erreurs?select=*,lieux(id,nom,type,latitude,longitude)&traite=is.false&order=cree_le&limit=100")]);
   const nom = l => l.nom || TYPES[l.type];
   const cPhotos = photos.map(p => {
     const img = el("img", { alt: "Photo à vérifier" });
@@ -100,6 +101,18 @@ async function afficher() {
         bouton("Refuser", async () => { await maj("lieux", l.id, { statut: "refuse" }); a.remove(); })));
     return a;
   });
+  const MOTIFS = { disparu: "N'existe plus", mal_place: "Mal placé", nom: "Nom incorrect", type: "Type incorrect", prive: "Accès privé", autre: "Autre" };
+  const cErr = err.map(e => {
+    const a = el("article", {}, el("p", {}, el("b", { textContent: MOTIFS[e.motif] + " : " + nom(e.lieux) }), el("br"), el("small", { textContent: date(e.cree_le) + ". " }), plan(e.lieux)),
+      e.detail && el("p", { textContent: e.detail }),
+      el("div", { className: "deux" },
+        bouton("Marquer comme traité", async () => { await maj("erreurs", e.id, { traite: true }); a.remove(); }, true),
+        bouton("Retirer le lieu de la carte", async () => {
+          if (!confirm("Retirer « " + nom(e.lieux) + " » de la carte ?")) return;
+          await maj("lieux", e.lieux.id, { statut: "refuse" }); await maj("erreurs", e.id, { traite: true }); a.remove();
+        })));
+    return a;
+  });
   const titres = Object.fromEntries((window.FORMULAIRES || []).map(q => [q.id, q.titre || q.question]));
   const cSig = sig.map(s => el("article", {},
     el("p", {}, el("b", { textContent: nom(s.lieux) + " : " + ETATS[s.etat] }), el("br"), el("small", { textContent: date(s.cree_le) + ". " }), plan(s.lieux)),
@@ -109,6 +122,7 @@ async function afficher() {
   $("#contenu").replaceChildren(
     section("Photos à vérifier", cPhotos, "Aucune photo en attente."),
     section("Lieux proposés", cLieux, "Aucun lieu en attente."),
+    section("Erreurs signalées", cErr, "Aucune erreur à traiter."),
     section("50 derniers signalements", cSig, "Aucun signalement."));
   $("#entree").hidden = true; $("#contenu").hidden = $("#sortir").hidden = false;
 }

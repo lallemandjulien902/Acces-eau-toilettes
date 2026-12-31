@@ -214,22 +214,57 @@ const groupe = L.markerClusterGroup({
 
 function pin(l) { return `<div class="pin ${etats[l.id]?.etat || ""}">${ICONES[l.type]}</div>`; }
 function visibles() {
-  return lieux.filter(l => (filtre === "tous" || l.type === filtre) && (!pmr || l.acces_pmr === true));
+  return lieux.filter(l => (filtre === "tous" || l.type === filtre) && (!pmr || estPmr(l) === true));
+}
+// Le dernier signalement prime sur l'information d'origine. null : non renseigné
+function estPmr(l) {
+  const v = etats[l.id]?.reponses?.pmr;
+  return v === "Oui" ? true : v === "Non" ? false : l.acces_pmr ?? null;
+}
+function notePmr() {
+  const base = lieux.filter(l => filtre === "tous" || l.type === filtre);
+  const oui = base.filter(l => estPmr(l) === true).length, inconnu = base.filter(l => estPmr(l) === null).length;
+  $("#note").hidden = !pmr;
+  $("#note").textContent = `${oui} lieux indiqués accessibles. Pour ${inconnu} autres, l'accessibilité n'est pas encore connue.`;
 }
 function dessiner() {
   groupe.clearLayers();
   groupe.addLayers(visibles().map(l =>
     L.marker([l.latitude, l.longitude], { alt: nomDe(l), title: nomDe(l), icon: L.divIcon({ className: "", iconSize: [36, 36], html: pin(l) }) })
       .on("click", () => ouvrir(l))));
+  notePmr();
   if (!$("#liste").hidden) dessinerListe();
   if (!$("#bord").hidden) dessinerBord();
+}
+// Lieux de même nom, comme « parc du Colosse (2) » : on précise le côté
+let cotes = null, cotesDe = null;
+function cote(l) {
+  if (cotesDe !== lieux) {
+    cotes = new Map(); cotesDe = lieux;
+    const g = new Map();
+    for (const x of lieux) {
+      const b = x.nom?.match(/^[^,]+, (.+) \(\d+\)$/)?.[1];
+      if (b) { const c = b + "|" + communeDe(x); g.set(c, [...(g.get(c) || []), x]); }
+    }
+    for (const a of g.values()) {
+      if (a.length < 2) continue;
+      const la = somme(a.map(x => x.latitude)) / a.length, lo = somme(a.map(x => x.longitude)) / a.length;
+      for (const x of a) {
+        const n = (x.latitude - la) * 111000, e = (x.longitude - lo) * 104000;
+        if (Math.hypot(n, e) < 20) continue;
+        const i = Math.round(Math.atan2(e, n) / (Math.PI / 4) + 8) % 8;
+        cotes.set(x.id, ["côté nord", "côté nord-est", "côté est", "côté sud-est", "côté sud", "côté sud-ouest", "côté ouest", "côté nord-ouest"][i]);
+      }
+    }
+  }
+  return cotes.get(l.id);
 }
 const ouvertes = new Set(); // communes dépliées
 function ligne({ l, d }) {
   const e = etats[l.id], icone = el("span", { ariaHidden: "true" });
   icone.innerHTML = pin(l); // uniquement du balisage interne, aucun texte du public
   const loin = moi && `à ${d < 1000 ? Math.round(d / 10) * 10 + " m" : (d / 1000).toFixed(1).replace(".", ",") + " km"} de vous`;
-  const detail = [typeUtile(l), loin].filter(Boolean).join(", ");
+  const detail = [typeUtile(l), cote(l), loin].filter(Boolean).join(", ");
   return el("button", { onclick: () => ouvrir(l) }, icone, el("span", {}, nomDe(l), detail && el("small", {}, detail),
     el("small", {}, e ? `${ETATS[e.etat]}, ${anciennete(e.cree_le)}` : "Aucun signalement")));
 }
@@ -272,21 +307,95 @@ function ouvrir(l) {
     if (v && q.type !== "texte") faits.push(`${q.titre || q.question} : ${Array.isArray(v) ? v.join(", ") : v}`);
   }
   const zonePhotos = el("div", { className: "photos" });
-  const acces = [l.acces_pmr === true && "Accessible PMR", l.acces_pmr === false && "Non accessible PMR",
+  const p = estPmr(l), acces = [p === true ? "Accessible PMR" : p === false ? "Non accessible PMR" : "Accès PMR non renseigné",
     l.payant === true && "Payant", l.horaires && "Horaires : " + l.horaires].filter(Boolean).join(". ");
   montrer(
-    el("h2", {}, nomDe(l)), el("p", { className: "doux" }, [typeUtile(l), communeDe(l), acces].filter(Boolean).join(". ")),
+    el("h2", {}, nomDe(l)), el("p", { className: "doux" }, [typeUtile(l), communeDe(l), cote(l), acces].filter(Boolean).join(". ")),
     l.precisions && el("p", { className: "doux" }, l.precisions),
-    el("p", { className: "etat " + (e?.etat || "") }, e ? ETATS[e.etat] : "Aucun signalement pour l'instant"),
+    el("p", { className: "etat " + (e?.etat || "") }, e ? ETATS[e.etat] : "État inconnu"),
+    !e && el("p", { className: "doux" }, "Vous y êtes ? Soyez la première personne à signaler son état."),
     e && el("p", { className: "doux" }, "Signalé " + anciennete(e.cree_le)),
     zonePhotos,
     faits.length > 0 && el("ul", { className: "faits" }, ...faits.map(f => el("li", {}, f))),
     l.type === "point_eau" && el("p", { className: "doux" }, "L'application ne garantit pas que l'eau est potable. Fiez-vous à l'affichage sur place."),
     el("div", { className: "deux" },
-      el("a", { className: "b lien", target: "_blank", rel: "noopener", href: `https://www.google.com/maps/dir/?api=1&destination=${l.latitude},${l.longitude}` }, "Itinéraire"),
-      el("button", { className: "b p", onclick: () => formulaire(l) }, "Signaler l'état"))
+      el("button", { className: "b", onclick: () => itineraire(l) }, "Itinéraire"),
+      el("button", { className: "b p", onclick: () => formulaire(l) }, "Signaler l'état")),
+    el("div", { className: "liens" },
+      el("button", { onclick: () => { fermer(); basculer(false); carte.setView([l.latitude, l.longitude], 18); } }, "Voir sur la carte"),
+      el("button", { onclick: () => formulaireErreur(l) }, "Signaler une erreur"))
   );
   montrerPhotos(l, zonePhotos);
+}
+/* Itinéraire : ouvre l'application GPS choisie */
+const APPLE = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+const ANDROID = /Android/.test(navigator.userAgent);
+function itineraire(l) {
+  const c = `${l.latitude},${l.longitude}`;
+  const apps = [
+    ["Google Maps", `https://www.google.com/maps/dir/?api=1&destination=${c}`],
+    APPLE && ["Plans (Apple)", `https://maps.apple.com/?daddr=${c}`],
+    ["Waze", `https://waze.com/ul?ll=${c}&navigate=yes`],
+    ANDROID && ["Autre application GPS", `geo:${c}?q=${c}(${encodeURIComponent(nomDe(l).replace(/[()]/g, ""))})`]
+  ].filter(Boolean);
+  montrer(el("h2", {}, "Y aller avec…"), el("p", { className: "doux" }, nomDe(l)),
+    ...apps.map(([nom, lien]) => el("a", { className: "b lien choixgps", href: lien, target: lien.startsWith("geo:") ? "" : "_blank", rel: "noopener" }, nom)),
+    el("button", { className: "retour", onclick: () => ouvrir(l) }, "‹ Retour au lieu"));
+}
+/* Les lieux les plus proches */
+let typeProche = null;
+const metres = d => d < 1000 ? Math.round(d / 10) * 10 + " m" : (d / 1000).toFixed(1).replace(".", ",") + " km";
+function montrerProches(centre, deMoi) {
+  typeProche ??= filtre;
+  const zone = el("div", {}), boutons = [];
+  const remplir = () => {
+    boutons.forEach(([b, t]) => b.setAttribute("aria-pressed", t === typeProche));
+    const v = lieux.filter(l => (typeProche === "tous" || l.type === typeProche) && (!pmr || estPmr(l) === true) && etats[l.id]?.etat !== "hors_service")
+      .map(l => ({ l, d: centre.distanceTo([l.latitude, l.longitude]) })).sort((a, b) => a.d - b.d).slice(0, 3);
+    zone.replaceChildren(...(v.length ? v.map(({ l, d }) => {
+      const icone = el("span", { ariaHidden: "true" }), e = etats[l.id];
+      icone.innerHTML = pin(l); // uniquement du balisage interne
+      return el("article", { className: "proche" },
+        el("button", { className: "nom", onclick: () => ouvrir(l) }, icone, el("span", {}, nomDe(l),
+          el("small", {}, [`à ${metres(d)}`, cote(l)].filter(Boolean).join(", ")), el("small", {}, e ? `${ETATS[e.etat]}, ${anciennete(e.cree_le)}` : "État inconnu"))),
+        el("button", { className: "b p", onclick: () => itineraire(l) }, "Y aller"));
+    }) : [el("p", {}, "Aucun lieu de ce type.")]));
+  };
+  boutons.push(...[["douche", "Douches"], ["toilettes", "Toilettes"], ["point_eau", "Points d'eau"], ["tous", "Tous"]]
+    .map(([t, n]) => [el("button", { onclick: () => { typeProche = t; remplir(); } }, n), t]));
+  remplir();
+  montrer(el("h2", {}, deMoi ? "Le plus proche de vous" : "Le plus proche du centre de la carte"),
+    el("div", { className: "choixtype", role: "group", ariaLabel: "Type d'équipement" }, ...boutons.map(b => b[0])), zone,
+    pmr && el("p", { className: "doux" }, "Seuls les lieux indiqués accessibles PMR sont affichés."),
+    el("p", { className: "doux" }, "Distances à vol d'oiseau : le trajet réel peut être plus long. Les lieux signalés hors service sont écartés."));
+}
+$("#proche").onclick = async () => {
+  if (!lieux.length) return toast("Les lieux ne sont pas encore chargés.");
+  typeProche = null;
+  try { await localiser(); montrerProches(moi, true); }
+  catch (e) {
+    montrer(el("h2", {}, "Position introuvable"), el("p", {}, e.message),
+      el("p", { className: "doux" }, "Vous pouvez aussi chercher une adresse avec la loupe, puis revenir ici."),
+      el("button", { className: "b p", style: "width:100%", onclick: () => montrerProches(carte.getCenter(), false) }, "Chercher autour du centre de la carte"));
+  }
+};
+/* Erreur sur un lieu : lue par l'association, jamais publiée */
+function formulaireErreur(l) {
+  const f = el("form", {}, el("h2", {}, "Signaler une erreur"), el("p", { className: "doux" }, nomDe(l)),
+    el("fieldset", { className: "cases" }, el("legend", {}, "Quel est le problème ?"),
+      ...[["disparu", "Ce lieu n'existe plus"], ["mal_place", "Il est mal placé sur la carte"], ["nom", "Le nom est incorrect"],
+        ["type", "Le type est incorrect"], ["prive", "L'accès est privé"], ["autre", "Autre"]]
+        .map(([v, t]) => el("label", {}, el("input", { type: "radio", name: "motif", value: v, required: true }), t))),
+    el("label", { className: "lab", htmlFor: "det" }, "Précisions (facultatif)"),
+    el("textarea", { id: "det", name: "detail", maxLength: 500, placeholder: "Ex. : il se trouve de l'autre côté du parking" }),
+    el("p", { className: "doux" }, "Lu par l'association, non publié. N'indiquez aucune donnée personnelle."),
+    el("button", { type: "submit", className: "b p", style: "width:100%" }, "Envoyer"));
+  f.onsubmit = ev => {
+    ev.preventDefault();
+    const d = new FormData(f);
+    soumettre(f, "erreurs", { lieu_id: l.id, motif: d.get("motif"), detail: d.get("detail").trim() || null }, l.id, "Merci, l'association va vérifier.");
+  };
+  montrer(f);
 }
 function champ(q) {
   const nom = "q_" + q.id, titre = q.question + (q.obligatoire ? " (obligatoire)" : "");
@@ -307,7 +416,7 @@ const OUI_NON = [["true", "Oui"], ["false", "Non"], ["", "Je ne sais pas"]];
 const bool = v => v === "true" ? true : v === "false" ? false : null;
 
 async function soumettre(form, table, corps, lieuId, merci) {
-  const b = form.querySelector("[type=submit]"), fichiers = [...form.querySelector("[name=photos]").files];
+  const b = form.querySelector("[type=submit]"), fichiers = [...(form.querySelector("[name=photos]")?.files || [])];
   b.disabled = true; b.textContent = "Envoi…";
   try {
     const r = await envoyer(table, corps);
@@ -325,15 +434,27 @@ async function soumettre(form, table, corps, lieuId, merci) {
   }
 }
 function formulaire(l) {
-  const f = el("form", {},
-    el("h2", {}, "Signaler l'état"), el("p", { className: "doux" }, nomDe(l)),
-    choix("État général (obligatoire)", "etat", [["ok", "Fonctionne"], ["probleme", "Problème"], ["hors_service", "Fermé ou hors service"]], true),
-    ...questionsDe(l).map(champ),
-    champPhotos(),
+  // L'état d'abord. S'il fonctionne, on peut envoyer tout de suite ; sinon les questions utiles s'affichent.
+  const champs = questionsDe(l).map(q => { const c = champ(q); c.etats = q.si; return c; });
+  const envoyerB = el("button", { type: "submit", className: "b p", style: "width:100%" }, "Envoyer");
+  const plus = el("details", { className: "plus" }, el("summary", {}, "Ajouter des détails ou une photo"), ...champs, champPhotos(),
     el("label", { className: "lab", htmlFor: "com" }, "Commentaire (facultatif)"),
     el("textarea", { id: "com", name: "commentaire", maxLength: 500 }),
-    el("p", { className: "doux" }, "Lu par l'association, non publié. N'indiquez aucun nom ni donnée personnelle."),
-    el("button", { type: "submit", className: "b p", style: "width:100%" }, "Envoyer"));
+    el("p", { className: "doux" }, "Le commentaire est lu par l'association, non publié. N'indiquez aucun nom ni donnée personnelle."));
+  const suite = el("div", { hidden: true }, plus, envoyerB);
+  const f = el("form", {},
+    el("h2", {}, "Dans quel état est ce lieu ?"), el("p", { className: "doux" }, nomDe(l)),
+    el("fieldset", { className: "etats" }, el("legend", { className: "cache" }, "État général"),
+      ...[["ok", "Ça fonctionne"], ["probleme", "Il y a un problème"], ["hors_service", "Fermé ou hors service"]].map(([v, t]) =>
+        el("label", { className: v }, el("input", { type: "radio", name: "etat", value: v, required: true }), el("span", {}, el("i", { className: "pin " + v, ariaHidden: "true" }), t)))),
+    suite);
+  f.onchange = e => {
+    if (e.target.name !== "etat") return;
+    const v = e.target.value;
+    suite.hidden = false; plus.open = v !== "ok";
+    champs.forEach(c => c.hidden = c.disabled = !!c.etats && !c.etats.includes(v));
+  };
+  f.addEventListener("invalid", () => plus.open = true, true); // question obligatoire cachée : on l'ouvre
   f.onsubmit = async ev => {
     ev.preventDefault();
     const d = new FormData(f), reponses = {}, prive = {};
@@ -377,10 +498,16 @@ function formulaireLieu(p) {
 }
 
 /* ---------- boutons ---------- */
+function majFiltres() {
+  document.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", x.dataset.f === filtre && !(filtre === "tous" && pmr)));
+  $("[data-pmr]").setAttribute("aria-pressed", pmr);
+}
 $("#filtres").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
-  if ("pmr" in b.dataset) { pmr = !pmr; b.setAttribute("aria-pressed", pmr); }
-  else { filtre = b.dataset.f === filtre ? "tous" : b.dataset.f; document.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", x.dataset.f === filtre)); }
+  if ("pmr" in b.dataset) pmr = !pmr;
+  else if (b.dataset.f === "tous") { filtre = "tous"; pmr = false; }
+  else filtre = b.dataset.f === filtre ? "tous" : b.dataset.f;
+  majFiltres();
   dessiner();
 };
 // Trois affichages : "carte", "liste" (par commune) et "bord" (tableau de bord)
@@ -388,7 +515,9 @@ function changerVue(v) {
   choixVue(false);
   $("#liste").hidden = v !== "liste"; $("#bord").hidden = v !== "bord";
   $("#position").hidden = $("#logo").hidden = v !== "carte";
-  $("#filtres").hidden = v === "bord";
+  $("#filtres").hidden = v === "bord"; $("#note").hidden = v === "bord" || !pmr;
+  for (const x of ["#proche", "#aide"]) $(x).hidden = v !== "carte";
+  if (v !== "carte") $("#legende").hidden = true;
   document.querySelectorAll("[data-vue]").forEach(b => b.setAttribute("aria-pressed", b.dataset.vue === v));
   if (v === "liste") dessinerListe(); else if (v === "bord") { dessinerBord(); $("#bord").scrollTop = 0; } else carte.invalidateSize();
 }
@@ -398,25 +527,34 @@ $("#vue").onclick = () => choixVue($("#vues").hidden);
 $("#vues").onclick = e => { const b = e.target.closest("[data-vue]"); if (b) { placer(false); changerVue(b.dataset.vue); } };
 document.addEventListener("pointerdown", e => { if (!e.target.closest("#vue, #vues")) choixVue(false); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") choixVue(false); });
-$("#position").onclick = () => {
-  if (!navigator.geolocation) return toast("La géolocalisation n'est pas disponible sur cet appareil.");
-  const b = $("#position"); b.classList.add("cherche");
-  navigator.geolocation.getCurrentPosition(p => {
-    b.classList.remove("cherche");
-    const pos = L.latLng(p.coords.latitude, p.coords.longitude);
-    if (pos.lat < ZONE.s || pos.lat > ZONE.n || pos.lng < ZONE.o || pos.lng > ZONE.e) return toast("Vous semblez être en dehors de La Réunion.");
-    moi = pos; b.classList.add("situe");
-    marqueurMoi?.remove();
-    marqueurMoi = L.marker(moi, { interactive: false, icon: L.divIcon({ className: "", iconSize: [18, 18], html: '<div class="moi"></div>' }) }).addTo(carte);
-    carte.setView(moi, 16);
-    if (!$("#liste").hidden) dessinerListe();
-  }, () => { b.classList.remove("cherche"); toast("Position indisponible. Autorisez la localisation dans les réglages du navigateur."); }, { enableHighAccuracy: true, timeout: 15000 });
+function localiser() {
+  return new Promise((bon, mauvais) => {
+    if (!navigator.geolocation) return mauvais(new Error("La géolocalisation n'est pas disponible sur cet appareil."));
+    const b = $("#position"), p = $("#proche"); b.classList.add("cherche"); p.classList.add("cherche");
+    const fin = () => { b.classList.remove("cherche"); p.classList.remove("cherche"); };
+    navigator.geolocation.getCurrentPosition(x => {
+      fin();
+      const pos = L.latLng(x.coords.latitude, x.coords.longitude);
+      if (pos.lat < ZONE.s || pos.lat > ZONE.n || pos.lng < ZONE.o || pos.lng > ZONE.e) return mauvais(new Error("Vous semblez être en dehors de La Réunion."));
+      moi = pos; b.classList.add("situe");
+      marqueurMoi?.remove();
+      marqueurMoi = L.marker(moi, { interactive: false, icon: L.divIcon({ className: "", iconSize: [18, 18], html: '<div class="moi"></div>' }) }).addTo(carte);
+      if (!$("#liste").hidden) dessinerListe();
+      bon(moi);
+    }, () => { fin(); mauvais(new Error("Autorisez la localisation dans les réglages du navigateur, puis réessayez.")); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  });
+}
+$("#position").onclick = () => localiser().then(p => carte.setView(p, 16), e => toast(e.message));
+function placer(oui) { $("#viseur").hidden = $("#placer").hidden = !oui; $("main").classList.toggle("placement", oui); if (oui) $("#legende").hidden = true; }
+$("#ajouter").onclick = () => {
+  basculer(false); placer(true);
+  if (carte.getZoom() >= 16) return; // la personne a déjà choisi l'endroit
+  if (moi) return carte.setView(moi, 18);
+  localiser().then(p => { if (!$("#placer").hidden && carte.getZoom() < 16) carte.setView(p, 18); }, () => {});
 };
-function placer(oui) { $("#viseur").hidden = $("#placer").hidden = !oui; $("main").classList.toggle("placement", oui); }
-$("#ajouter").onclick = () => { basculer(false); placer(true); };
 $("#annuler").onclick = () => placer(false);
 $("#valider").onclick = () => {
-  if (carte.getZoom() < 15) return toast("Zoomez davantage pour être précis.");
+  if (carte.getZoom() < 16) { carte.setZoom(17); return toast("Ajustez la croix, puis touchez de nouveau « C'est ici »."); }
   const p = carte.getCenter();
   if (p.lat < ZONE.s || p.lat > ZONE.n || p.lng < ZONE.o || p.lng > ZONE.e) return toast("Cet emplacement est en dehors de La Réunion.");
   placer(false); formulaireLieu(p);
@@ -486,7 +624,7 @@ const SPECIAUX = {
   "{installer}": () => invite
     ? el("button", { className: "b p", style: "width:100%", onclick: () => { invite.prompt(); invite = null; fermer(); } }, "Installer sur ce téléphone")
     : matchMedia("(display-mode: standalone)").matches && el("p", {}, "L'application est déjà installée sur cet appareil."),
-  "{legende}": () => el("div", { className: "legende" }, ...[["ok", "Fonctionne"], ["probleme", "Problème signalé"], ["hors_service", "Fermé ou hors service"], ["", "Aucun signalement"]]
+  "{legende}": () => el("div", { className: "legende" }, ...[["ok", "Fonctionne"], ["probleme", "Problème signalé"], ["hors_service", "Fermé ou hors service"], ["", "État inconnu : aucun signalement"]]
     .map(([c, t]) => el("div", {}, el("span", { className: "pin " + c, ariaHidden: "true" }, "WC"), t)))
 };
 function miseEnPage(texte) {
@@ -657,7 +795,7 @@ function carteChaleur() {
 function allerBord(i) { pageBord = i; dessinerBord(); $("#bord").scrollTop = 0; }
 function voirCommune(nom, type = "tous") {
   filtre = type; pmr = false;
-  document.querySelectorAll("#filtres button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === filtre));
+  majFiltres();
   ouvertes.clear(); ouvertes.add(nom); dessiner(); basculer(true);
   [...document.querySelectorAll("#liste details")].find(d => d.open)?.scrollIntoView();
 }
@@ -686,6 +824,14 @@ function ouvrirMenu() {
 }
 $("#menu").onclick = ouvrirMenu;
 $("#tiroir").onclick = e => { if (e.target === $("#tiroir")) fermerMenu(); };
+
+/* ---------- légende : ouverte à la première visite ---------- */
+const LEGENDE = [["ok", "Fonctionne"], ["probleme", "Problème"], ["hors_service", "Hors service"], ["", "État inconnu"]];
+$("#legende").prepend(el("strong", {}, "Les couleurs"), ...LEGENDE.map(([c, t]) => el("span", {}, el("i", { className: "pin " + c, ariaHidden: "true" }), t)),
+  el("p", {}, "Gris : personne n'a encore signalé ce lieu. Touchez-le pour être la première personne à le faire."));
+$("#legende").hidden = lireLocal("legende_vue", false);
+$("#legende button").onclick = () => { $("#legende").hidden = true; ecrireLocal("legende_vue", true); };
+$("#aide").onclick = () => $("#legende").hidden = !$("#legende").hidden;
 
 /* ---------- démarrage ---------- */
 if (!Array.isArray(window.PAGES)) erreurFormulaire ||= "Erreur dans pages.js : vérifiez les accents graves, accolades et virgules.";

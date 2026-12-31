@@ -14,6 +14,8 @@
                "texte"    : réponse libre (lue par l'association, jamais publiée)
    options     Les réponses proposées (inutile pour "texte")
    lieux       Où poser la question : "toilettes", "douche", "point_eau"
+   si          Facultatif : poser la question seulement pour certains états,
+               par exemple ["probleme", "hors_service"] (ou "ok")
    obligatoire true ou false (facultatif, false par défaut)
 
    Pour retirer une question : supprimez son bloc entier, de { à },
@@ -22,6 +24,7 @@
 window.FORMULAIRES = [
   {
     id: "probleme",
+    si: ["probleme", "hors_service"],
     titre: "Problème constaté",
     question: "Problème principal",
     type: "liste",

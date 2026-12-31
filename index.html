@@ -44,6 +44,28 @@ svg{display:block;width:24px;height:24px}
 .leaflet-bottom.leaflet-right{display:flex;flex-direction:column;align-items:flex-end}
 .leaflet-control-attribution{position:absolute;right:0;bottom:0;white-space:nowrap}
 .placement #position{bottom:166px}.placement .leaflet-bottom.leaflet-right .leaflet-control-zoom{margin-bottom:169px}
+#note{background:#fff3d6;padding:7px 14px;font-size:.86rem;line-height:1.35}
+#proche{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:450;display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 20px 6px 14px;border:0;border-radius:24px;background:var(--marque);color:#fff;font-weight:600;white-space:nowrap;box-shadow:0 2px 10px #0005}
+#proche.cherche{animation:attente .8s infinite alternate}@keyframes attente{to{opacity:.65}}
+#aide{position:absolute;left:8px;bottom:80px;z-index:450;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:var(--marque);font-size:1.25rem;font-weight:700;box-shadow:0 1px 6px #0006}
+#legende{position:absolute;left:8px;bottom:132px;z-index:460;width:min(290px,calc(100% - 16px));background:#fff;border-radius:14px;padding:14px;box-shadow:0 3px 16px #0005;display:grid;grid-template-columns:1fr 1fr;gap:9px 10px;font-size:.9rem}
+#legende strong,#legende p,#legende button{grid-column:1/-1}#legende p{margin:2px 0;color:var(--doux);line-height:1.35}
+#legende span{display:flex;align-items:center;gap:8px}#legende .pin{width:20px;height:20px;flex:none}
+#legende .b{min-height:42px;padding:4px}
+.placement #proche,.placement #aide{display:none}
+.leaflet-container .leaflet-control-attribution{font-size:11px}
+.etats label{position:relative;display:block;margin:8px 0}.etats input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.etats label>span{display:flex;align-items:center;gap:14px;min-height:58px;padding:8px 16px;border:2px solid var(--trait);border-radius:14px;font-size:1.05rem;font-weight:600}
+.etats .pin{width:24px;height:24px;flex:none}
+.etats input:checked+span{border-color:var(--marque);background:var(--gris)}.etats input:focus-visible+span{outline:3px solid #f2a900;outline-offset:2px}
+.cache{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.plus{margin:14px 0}.plus>summary{min-height:44px;padding:10px 0;font-weight:600;color:#1d5f57;cursor:pointer}
+.liens{display:flex;justify-content:space-between;gap:10px;margin-top:8px}
+.liens button{border:0;background:none;min-height:44px;padding:8px 2px;color:#1d5f57;text-decoration:underline;text-underline-offset:3px;font-size:.94rem}
+.choixgps{margin:10px 0;min-height:54px}
+.proche{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--trait);padding:10px 0}
+.proche .nom{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border:0;background:none;padding:4px 0;text-align:left}
+.proche .nom>span:first-child{flex:none}.proche small{display:block;color:var(--doux)}.proche .b{flex:none;min-height:46px}
 #logo{position:absolute;left:8px;bottom:8px;z-index:450;background:#ffffffd9;border-radius:10px;padding:5px 6px}
 #logo img{display:block;width:50px;height:auto}
 .placement #logo{display:none}
@@ -166,6 +188,11 @@ h1 small{display:block;font-size:.8rem;font-weight:500;line-height:1.2}
 #ouverture img{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));width:110px}
 @keyframes fermeture{to{opacity:0;visibility:hidden}}
 [hidden]{display:none!important}
+@media(max-height:500px){
+  header{padding-top:4px;padding-bottom:4px}h1{display:flex;align-items:center;justify-content:center;gap:10px;font-size:1.2rem}h1 svg{width:20px;height:26px;margin:0}
+  nav{padding-top:3px;padding-bottom:3px}nav>*{min-height:44px;flex-direction:row;gap:8px}
+  #filtres{padding-top:4px;padding-bottom:4px}#aide{left:80px;bottom:10px}#legende{bottom:60px;max-height:calc(100% - 66px);overflow:auto}
+}
 </style>
 </head>
 <body>
@@ -201,9 +228,13 @@ h1 small{display:block;font-size:.8rem;font-weight:500;line-height:1.2}
   <button data-pmr aria-pressed="false" aria-label="Accès PMR"><span class="long">Accès PMR</span><span class="court">PMR</span></button>
   <button data-f="tous" aria-pressed="true">Tous</button>
 </div>
+<div id="note" role="status" hidden></div>
 <main>
   <div id="carte" aria-label="Carte des lieux"></div>
   <button id="position" aria-label="Me situer" title="Me situer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 1.5V5M12 19v3.5M1.5 12H5M19 12h3.5"/></svg></button>
+  <button id="proche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/></svg>Le plus proche</button>
+  <button id="aide" aria-label="Signification des couleurs">?</button>
+  <div id="legende" role="note" hidden><button class="b">J'ai compris</button></div>
   <a id="logo" target="_blank" rel="noopener"><img src="logo-sillages.png" alt="Sillages, ouvrir le blog"></a>
   <div id="liste" hidden></div>
   <div id="bord" hidden></div>

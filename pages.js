@@ -31,6 +31,7 @@ Trouver des toilettes, une douche ou un point d'eau en état de marche devrait �
     texte: `
 ## Trouver un lieu
 
+- **« Le plus proche »** montre les 3 lieux les plus proches de vous. « Y aller » ouvre l'itinéraire dans votre application GPS (Google Maps, Waze…).
 - Touchez la cible, en bas à droite de la carte, pour vous situer.
 - Touchez la loupe pour chercher une adresse, une plage ou un quartier.
 - Touchez un nombre sur la carte pour voir les lieux regroupés.
@@ -43,12 +44,17 @@ Trouver des toilettes, une douche ou un point d'eau en état de marche devrait �
 ## Signaler l'état d'un lieu
 
 - Touchez le lieu, puis « Signaler l'état ».
-- Répondez aux questions et ajoutez une photo si vous le souhaitez.
+- Si tout fonctionne, choisissez « Ça fonctionne » puis « Envoyer ». En cas de problème, quelques questions s'affichent.
+- Vous pouvez ajouter une photo.
 - Votre signalement est visible tout de suite. Les photos le sont après vérification.
+
+## Corriger une erreur
+
+- Un lieu n'existe plus ou est mal placé ? Touchez-le, puis « Signaler une erreur ».
 
 ## Ajouter un lieu manquant
 
-- Touchez « Ajouter », zoomez et placez la croix au bon endroit.
+- Touchez « Ajouter un lieu » et placez la croix au bon endroit.
 - Remplissez le formulaire. Le lieu apparaît après vérification par l'association.
 
 ## Les limites de Dolo
@@ -62,7 +68,7 @@ Trouver des toilettes, une douche ou un point d'eau en état de marche devrait �
 - **Chiffres du tableau de bord.** Ils comptent les lieux recensés dans Dolo, pas tous ceux qui existent. Un chiffre bas peut venir d'un recensement incomplet.
 - **Sans réseau.** Le fond de carte et la recherche d'adresse ne fonctionnent pas. Votre signalement est gardé puis envoyé à la prochaine ouverture avec connexion, mais sans les photos.
 
-Une erreur ou un oubli ? Signalez-le dans l'application ou écrivez-nous : {contact}`
+Une question ou une remarque ? Écrivez-nous : {contact}`
   },
   {
     titre: "Installer Dolo",
@@ -89,12 +95,13 @@ Aucun compte n'est demandé pour utiliser l'application.
 - L'état du lieu, la date, vos réponses et votre commentaire
 - Vos photos, sans leurs données cachées : la position GPS est retirée avant l'envoi
 - L'emplacement des lieux que vous proposez
+- Les erreurs que vous signalez sur un lieu
 
 Les commentaires sont lus par l'association et ne sont jamais publiés. N'indiquez aucune donnée personnelle.
 
 ## Ce qui n'est pas enregistré
 
-Votre position sert seulement à centrer la carte.
+Votre position sert seulement à centrer la carte et à calculer les distances, sur votre téléphone. Si vous demandez un itinéraire, l'application GPS choisie applique ses propres règles.
 
 ## Services utilisés
 
