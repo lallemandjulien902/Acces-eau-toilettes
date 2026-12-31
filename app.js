@@ -491,14 +491,71 @@ function miseEnPage(texte) {
   }
   return n;
 }
+/* ---------- tableau de bord ----------
+   Pour ajouter un tableau : une entrée de plus ici. Chaque colonne compte les lieux qui passent son test.
+   La dernière colonne, « Total », est ajoutée toute seule. */
+const TABLEAUX = [
+  {
+    titre: "Installations par commune",
+    note: "Lieux recensés dans Dolo. Une commune peut avoir d'autres installations, pas encore signalées.",
+    colonnes: [["Douches", l => l.type === "douche"], ["Toilettes", l => l.type === "toilettes"], ["Points d'eau", l => l.type === "point_eau"]]
+  }
+];
+function tableau(t) {
+  const lignes = new Map((window.COMMUNES || []).map(([n]) => [n, t.colonnes.map(() => 0)]));
+  for (const l of lieux) {
+    const c = communeDe(l);
+    if (!lignes.has(c)) lignes.set(c, t.colonnes.map(() => 0));
+    t.colonnes.forEach(([, test], i) => { if (test(l)) lignes.get(c)[i]++; });
+  }
+  const somme = v => v.reduce((a, b) => a + b, 0);
+  const donnees = [...lignes].map(([nom, v]) => ({ nom, v: [...v, somme(v)] }));
+  const titres = [...t.colonnes.map(c => c[0]), "Total"], dernier = titres.length - 1;
+  const max = Math.max(1, ...donnees.map(d => d.v[dernier]));
+  const corps = el("tbody"), entetes = [];
+  let tri = dernier; // -1 : ordre alphabétique
+  const alpha = (a, b) => sansArticle(a.nom).localeCompare(sansArticle(b.nom), "fr");
+  const remplir = () => {
+    entetes.forEach((h, i) => h.setAttribute("aria-sort", i - 1 === tri ? (tri < 0 ? "ascending" : "descending") : "none"));
+    corps.replaceChildren(...donnees.sort((a, b) => tri < 0 ? alpha(a, b) : b.v[tri] - a.v[tri] || alpha(a, b)).map(d => el("tr", {},
+      el("th", { scope: "row" },
+        d.v[dernier] ? el("button", { title: "Voir la liste", onclick: () => voirCommune(d.nom) }, d.nom) : d.nom,
+        el("i", { ariaHidden: "true", style: `width:${d.v[dernier] / max * 100}%` })),
+      ...d.v.map(n => el("td", { className: n ? "" : "zero" }, String(n))))));
+  };
+  ["Commune", ...titres].forEach((h, i) => entetes.push(el("th", { scope: "col" }, el("button", { onclick: () => { tri = i - 1; remplir(); } }, h))));
+  remplir();
+  return [el("h3", {}, t.titre), el("p", { className: "doux" }, t.note),
+    el("table", { className: "tableau" }, el("thead", {}, el("tr", {}, ...entetes)), corps,
+      el("tfoot", {}, el("tr", {}, el("th", { scope: "row" }, "La Réunion"), ...titres.map((_, i) => el("td", {}, String(somme(donnees.map(d => d.v[i]))))))))];
+}
+function voirCommune(nom) {
+  fermer(); placer(false);
+  filtre = "tous"; pmr = false;
+  document.querySelectorAll("#filtres button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === "tous"));
+  ouvertes.clear(); ouvertes.add(nom); dessiner(); basculer(true);
+  [...document.querySelectorAll("#liste details")].find(d => d.open)?.scrollIntoView();
+}
+const retourMenu = () => el("button", { className: "retour", onclick: () => { fermer(); ouvrirMenu(); } }, "‹ Menu");
+function ouvrirTableauDeBord() {
+  fermerMenu();
+  montrer(retourMenu(), el("h2", {}, "Tableau de bord"),
+    ...(lieux.length ? [
+      el("p", { className: "chiffre" }, el("strong", {}, String(lieux.length)), " lieux recensés à La Réunion"),
+      ...TABLEAUX.flatMap(tableau),
+      el("p", { className: "doux" }, "Touchez un titre de colonne pour trier, ou une commune pour voir ses lieux.")
+    ] : [el("p", {}, "Les données ne sont pas encore chargées. Vérifiez votre connexion.")]));
+}
+
 const fermerMenu = () => $("#tiroir").close();
 function ouvrirMenu() {
   $("#tiroir").replaceChildren(
     el("div", { className: "haut" }, el("img", { src: "logo-sillages.png", alt: "" }), el("span", {}, C.association || "Menu"),
       el("button", { className: "ic", ariaLabel: "Fermer le menu", onclick: fermerMenu }, "✕")),
+    el("button", { className: "e", onclick: ouvrirTableauDeBord }, "Tableau de bord"),
     ...(Array.isArray(window.PAGES) ? window.PAGES : []).map(p => el("button", { className: "e", onclick: () => {
       fermerMenu();
-      montrer(el("button", { className: "retour", onclick: () => { fermer(); ouvrirMenu(); } }, "‹ Menu"), el("h2", {}, p.titre), ...miseEnPage(p.texte));
+      montrer(retourMenu(), el("h2", {}, p.titre), ...miseEnPage(p.texte));
     } }, p.titre)),
     ...(C.blog ? [lienExterne(C.blog, "Blog de " + C.association, "e")] : []),
     ...(C.contact ? [el("a", { className: "e", href: "mailto:" + C.contact }, "Nous écrire")] : []),
