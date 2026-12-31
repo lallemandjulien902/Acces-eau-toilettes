@@ -513,10 +513,10 @@ const PAGES_BORD = [
   { onglet: "Communes", contenu: () => tableau({
     titre: "Nombre d'équipements", colonnes: PAR_TYPE,
     note: "Lieux recensés dans Dolo. Une commune peut avoir d'autres équipements, pas encore signalés." }) },
-  { onglet: "Habitant·es", contenu: () => tableau({
+  { onglet: "Densité", contenu: () => tableau({
     titre: "Équipements pour 1 000 habitant·es", colonnes: PAR_TYPE, parHabitants: 1000,
     note: "Permet de comparer les communes entre elles, quelle que soit leur taille. Les communes touristiques ou de randonnée ressortent plus haut : elles équipent aussi leurs visiteur·euses." }) },
-  { onglet: "Chaleur", contenu: carteChaleur }
+  { onglet: "Carte", contenu: carteChaleur }
 ];
 let pageBord = 0;
 const HABITANTS = window.POPULATION?.communes || {};
@@ -652,7 +652,7 @@ function carteChaleur() {
   return [el("h2", {}, "Nombre d'équipements par commune"),
     el("div", { className: "choixtype", role: "group", ariaLabel: "Type d'équipement" }, ...boutons),
     zone, detail,
-    el("p", { className: "doux" }, "Plus la commune est foncée, plus elle a de lieux recensés dans Dolo. Les couleurs s'adaptent au type choisi. Les communes les plus peuplées ressortent souvent davantage : voir aussi l'onglet Habitant·es.")];
+    el("p", { className: "doux" }, "Plus la commune est foncée, plus elle a de lieux recensés dans Dolo. Les couleurs s'adaptent au type choisi. Les communes les plus peuplées ressortent souvent davantage : voir aussi l'onglet Densité.")];
 }
 function allerBord(i) { pageBord = i; dessinerBord(); $("#bord").scrollTop = 0; }
 function voirCommune(nom, type = "tous") {
