@@ -116,6 +116,8 @@ Carte et lieux d'origine : © contributeurs OpenStreetMap, licence ODbL (https:/
 
 Recherche d'adresse et limites des communes : IGN
 
+Population des communes : Insee, populations de référence 2025
+
 ## Responsabilité
 
 Les signalements viennent du public. L'association les modère mais ne garantit ni leur exactitude, ni la potabilité de l'eau.`

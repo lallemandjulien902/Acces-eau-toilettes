@@ -38,11 +38,12 @@ svg{display:block;width:24px;height:24px}
 #position.cherche{animation:pouls 1s infinite alternate}
 @keyframes pouls{to{background:var(--menthe)}}
 @media(prefers-reduced-motion:reduce){#position.cherche{animation:none;background:var(--menthe)}}
-.leaflet-bottom.leaflet-right .leaflet-control-zoom{margin:0 17px 98px 0;border:0;box-shadow:0 1px 6px #0006;border-radius:10px;overflow:hidden}
-.leaflet-touch .leaflet-bar a,.leaflet-bar a{width:42px;height:42px;line-height:42px;color:var(--marque)}
+.leaflet-bottom.leaflet-right .leaflet-control-zoom{display:flex;flex-direction:row-reverse;margin:0 74px 33px 0;border:0;box-shadow:0 1px 6px #0006;border-radius:10px;overflow:hidden}
+.leaflet-touch .leaflet-bar a,.leaflet-bar a{width:46px;height:46px;line-height:46px;color:var(--marque);border:0;border-radius:0}
+.leaflet-control-zoom-out{border-right:1px solid var(--trait)!important}
 .leaflet-bottom.leaflet-right{display:flex;flex-direction:column;align-items:flex-end}
 .leaflet-control-attribution{position:absolute;right:0;bottom:0;white-space:nowrap}
-.placement #position{bottom:190px}.placement .leaflet-control-zoom{display:none}
+.placement #position{bottom:166px}.placement .leaflet-bottom.leaflet-right .leaflet-control-zoom{margin-bottom:169px}
 #logo{position:absolute;left:8px;bottom:8px;z-index:450;background:#ffffffd9;border-radius:10px;padding:5px 6px}
 #logo img{display:block;width:50px;height:auto}
 .placement #logo{display:none}
@@ -73,7 +74,18 @@ nav{position:relative}
 #vues button[aria-pressed=true]{background:var(--menthe)}
 #vue[aria-expanded=true]{background:var(--gris)}
 #bord{position:absolute;inset:0;overflow:auto;background:#fff;padding:0 16px 24px}
-#bord h2{margin:16px 0 0;font-size:1.25rem}#bord h3{margin:20px 0 4px;font-size:1.05rem}
+#bord h2{margin:20px 0 2px;font-size:1.15rem}
+.onglets{position:sticky;top:0;z-index:3;display:flex;gap:4px;margin:0 -16px;padding:10px 16px;background:#fff;border-bottom:1px solid var(--trait)}
+.onglets button{flex:1;min-height:42px;padding:4px;border:0;border-radius:10px;background:var(--gris);color:var(--marque);font-size:.92rem;font-weight:600}
+.onglets button[aria-selected=true]{background:var(--marque);color:#fff}
+.tuiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 4px}
+.tuiles div{background:var(--gris);border-radius:12px;padding:12px 10px;display:flex;flex-direction:column}
+.tuiles strong{font-size:1.6rem;line-height:1.15}.tuiles span{font-size:.92rem;font-weight:600}.tuiles small{color:var(--doux);font-size:.8rem;line-height:1.3;margin-top:4px}
+.rangs{list-style:none;margin:10px 0;padding:0}
+.rangs li{display:flex;align-items:center;justify-content:space-between;min-height:46px;border-bottom:1px solid var(--gris)}
+.rangs button{border:0;background:none;padding:10px 0;text-decoration:underline;text-decoration-color:var(--trait);text-underline-offset:3px}
+.rangs b{font-variant-numeric:tabular-nums}
+.tableau small{display:block;color:var(--doux);font-size:.78rem;font-weight:400;margin:-2px 0 4px}
 .court{display:none}
 @media(max-width:480px){.court{display:inline}.long{display:none}}
 nav .p{background:var(--marque);color:#fff;flex:1.3}
@@ -84,14 +96,14 @@ nav .p{background:var(--marque);color:#fff;flex:1.3}
 #tiroir .don{margin:18px 18px 0}
 #fiche h3{font-size:1.02rem;margin:20px 0 6px}#fiche ul{padding-left:20px}#fiche li{margin:5px 0}#fiche a:not(.b){color:#1d5f57}
 .retour{border:0;background:none;padding:8px 0;margin:-6px 0 6px;color:#1d5f57;font-weight:600}
-.chiffre{margin:6px 0 0}.chiffre strong{font-size:2.4rem;line-height:1.1;display:block}
+.chiffre{margin:16px 0 0}.chiffre strong{font-size:2.4rem;line-height:1.1;display:block}
 .tableau{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}
 .tableau th,.tableau td{padding:7px 0 7px 6px;text-align:right;border-bottom:1px solid var(--gris);vertical-align:middle}
 .tableau th:first-child{text-align:left;padding-left:0;font-weight:500;width:42%}
 .tableau td:last-child,.tableau tfoot *{font-weight:700}.tableau .zero{color:var(--doux);font-weight:400}
 .tableau button{border:0;background:none;padding:6px 0;text-align:inherit;font-weight:inherit;line-height:1.2}
 .tableau tbody button{text-decoration:underline;text-decoration-color:var(--trait);text-underline-offset:3px}
-.tableau thead th{position:sticky;top:0;background:#fff;border-bottom:2px solid var(--marque);font-size:.8rem;vertical-align:bottom}
+.tableau thead th{position:sticky;top:62px;z-index:2;background:#fff;border-bottom:2px solid var(--marque);font-size:.8rem;vertical-align:bottom}
 .tableau thead button{font-weight:600}.tableau [aria-sort$=ending] button:after{content:" ▾"}.tableau [aria-sort=ascending] button:after{content:" ▴"}
 .tableau i{display:block;height:5px;min-width:0;background:#4b9186;border-radius:0 3px 3px 0}
 .tableau tfoot *{border-top:2px solid var(--marque);border-bottom:0}
@@ -208,6 +220,7 @@ h1 small{display:block;font-size:.8rem;font-weight:500;line-height:1.2}
 <script src="formulaires.js"></script>
 <script src="pages.js"></script>
 <script src="communes.js"></script>
+<script src="population.js"></script>
 <script src="leaflet.js"></script>
 <script src="leaflet.markercluster.js"></script>
 <script src="app.js"></script>

@@ -503,43 +503,81 @@ function miseEnPage(texte) {
   return n;
 }
 /* ---------- tableau de bord ----------
-   Pour ajouter un tableau : une entrée de plus ici. Chaque colonne compte les lieux qui passent son test.
-   La dernière colonne, « Total », est ajoutée toute seule. */
-const TABLEAUX = [
-  {
-    titre: "Installations par commune",
-    note: "Lieux recensés dans Dolo. Une commune peut avoir d'autres installations, pas encore signalées.",
-    colonnes: [["Douches", l => l.type === "douche"], ["Toilettes", l => l.type === "toilettes"], ["Points d'eau", l => l.type === "point_eau"]]
-  }
+   Chaque page de PAGES_BORD est un onglet. Pour ajouter un tableau : une entrée de plus, avec ses colonnes.
+   Chaque colonne compte les lieux qui passent son test ; « Total » est ajoutée toute seule.
+   parHabitants : 10000 affiche un taux au lieu d'un nombre. */
+const PAR_TYPE = [["Douches", l => l.type === "douche"], ["Toilettes", l => l.type === "toilettes"], ["Points d'eau", l => l.type === "point_eau"]];
+const PAGES_BORD = [
+  { onglet: "Résumé", contenu: resumeBord },
+  { onglet: "Par commune", contenu: () => tableau({
+    titre: "Nombre d'équipements", colonnes: PAR_TYPE,
+    note: "Lieux recensés dans Dolo. Une commune peut avoir d'autres équipements, pas encore signalés." }) },
+  { onglet: "Par habitant", contenu: () => tableau({
+    titre: "Équipements pour 10 000 habitants", colonnes: PAR_TYPE, parHabitants: 10000,
+    note: "Permet de comparer les communes entre elles, quelle que soit leur taille. Les communes touristiques ou de randonnée ressortent plus haut : elles équipent aussi leurs visiteurs." }) }
 ];
-function tableau(t) {
-  const lignes = new Map((window.COMMUNES || []).map(([n]) => [n, t.colonnes.map(() => 0)]));
+let pageBord = 0;
+const HABITANTS = window.POPULATION?.communes || {};
+const somme = v => v.reduce((a, b) => a + b, 0);
+const nombre = n => Math.round(n).toLocaleString("fr-FR");
+const taux = n => n.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const alpha = (a, b) => sansArticle(a.nom).localeCompare(sansArticle(b.nom), "fr");
+// Une ligne par commune : { nom, hab, n: [nombre par colonne..., total] }
+function compter(colonnes) {
+  const lignes = new Map((window.COMMUNES || []).map(([n]) => [n, colonnes.map(() => 0)]));
   for (const l of lieux) {
     const c = communeDe(l);
-    if (!lignes.has(c)) lignes.set(c, t.colonnes.map(() => 0));
-    t.colonnes.forEach(([, test], i) => { if (test(l)) lignes.get(c)[i]++; });
+    if (!lignes.has(c)) lignes.set(c, colonnes.map(() => 0));
+    colonnes.forEach(([, test], i) => { if (test(l)) lignes.get(c)[i]++; });
   }
-  const somme = v => v.reduce((a, b) => a + b, 0);
-  const donnees = [...lignes].map(([nom, v]) => ({ nom, v: [...v, somme(v)] }));
+  return [...lignes].map(([nom, v]) => ({ nom, hab: HABITANTS[nom] || 0, n: [...v, somme(v)] }));
+}
+function tableau(t) {
+  const par = t.parHabitants, donnees = compter(t.colonnes);
+  for (const d of donnees) d.v = par ? d.n.map(n => d.hab ? n / d.hab * par : null) : d.n;
   const titres = [...t.colonnes.map(c => c[0]), "Total"], dernier = titres.length - 1;
-  const max = Math.max(1, ...donnees.map(d => d.v[dernier]));
+  const max = Math.max(...donnees.map(d => d.v[dernier] || 0)) || 1;
+  const texte = n => n === null ? "–" : par && n ? taux(n) : String(n);
   const corps = el("tbody"), entetes = [];
   let tri = dernier; // -1 : ordre alphabétique
-  const alpha = (a, b) => sansArticle(a.nom).localeCompare(sansArticle(b.nom), "fr");
   const remplir = () => {
     entetes.forEach((h, i) => h.setAttribute("aria-sort", i - 1 === tri ? (tri < 0 ? "ascending" : "descending") : "none"));
-    corps.replaceChildren(...donnees.sort((a, b) => tri < 0 ? alpha(a, b) : b.v[tri] - a.v[tri] || alpha(a, b)).map(d => el("tr", {},
+    corps.replaceChildren(...donnees.sort((a, b) => tri < 0 ? alpha(a, b) : (b.v[tri] ?? -1) - (a.v[tri] ?? -1) || alpha(a, b)).map(d => el("tr", {},
       el("th", { scope: "row" },
-        d.v[dernier] ? el("button", { title: "Voir la liste", onclick: () => voirCommune(d.nom) }, d.nom) : d.nom,
-        el("i", { ariaHidden: "true", style: `width:${d.v[dernier] / max * 100}%` })),
-      ...d.v.map(n => el("td", { className: n ? "" : "zero" }, String(n))))));
+        d.n[dernier] ? el("button", { title: "Voir la liste", onclick: () => voirCommune(d.nom) }, d.nom) : d.nom,
+        par && d.hab && el("small", {}, nombre(d.hab) + " hab."),
+        el("i", { ariaHidden: "true", style: `width:${(d.v[dernier] || 0) / max * 100}%` })),
+      ...d.v.map(n => el("td", { className: n ? "" : "zero" }, texte(n))))));
   };
   ["Commune", ...titres].forEach((h, i) => entetes.push(el("th", { scope: "col" }, el("button", { onclick: () => { tri = i - 1; remplir(); } }, h))));
   remplir();
-  return [el("h3", {}, t.titre), el("p", { className: "doux" }, t.note),
+  const hab = somme(donnees.map(d => d.hab));
+  const totaux = titres.map((_, i) => somme(donnees.map(d => d.n[i]))).map(n => par ? (hab ? n / hab * par : null) : n);
+  return [el("h2", {}, t.titre), el("p", { className: "doux" }, t.note),
     el("table", { className: "tableau" }, el("thead", {}, el("tr", {}, ...entetes)), corps,
-      el("tfoot", {}, el("tr", {}, el("th", { scope: "row" }, "La Réunion"), ...titres.map((_, i) => el("td", {}, String(somme(donnees.map(d => d.v[i]))))))))];
+      el("tfoot", {}, el("tr", {}, el("th", { scope: "row" }, "La Réunion"), ...totaux.map(n => el("td", {}, texte(n)))))),
+    el("p", { className: "doux" }, "Touchez un titre de colonne pour trier, ou une commune pour voir ses lieux."),
+    par && el("p", { className: "doux" }, `Population : Insee, 1er janvier ${window.POPULATION?.annee}.`)];
 }
+function resumeBord() {
+  const d = compter(PAR_TYPE), hab = somme(d.map(x => x.hab)), dernier = PAR_TYPE.length;
+  const total = i => somme(d.map(x => x.n[i]));
+  const unPour = n => n && hab ? `1 pour ${nombre(Math.round(hab / n / 100) * 100)} habitants` : "";
+  const classe = d.filter(x => x.hab).map(x => ({ ...x, t: x.n[dernier] / x.hab * 10000 })).sort((a, b) => a.t - b.t || alpha(a, b));
+  const moyenne = hab ? total(dernier) / hab * 10000 : 0;
+  const rang = x => el("li", {}, x.n[dernier] ? el("button", { onclick: () => voirCommune(x.nom) }, x.nom) : el("span", {}, x.nom),
+    el("b", {}, x.t ? taux(x.t) : "0"));
+  return [
+    el("p", { className: "chiffre" }, el("strong", {}, nombre(total(dernier))), " équipements recensés à La Réunion"),
+    el("div", { className: "tuiles" }, ...PAR_TYPE.map(([nom], i) => el("div", {}, el("strong", {}, nombre(total(i))), el("span", {}, nom), el("small", {}, unPour(total(i)))))),
+    classe.length > 0 && el("h2", {}, "Communes à explorer en priorité"),
+    classe.length > 0 && el("p", { className: "doux" }, `Communes avec le moins d'équipements recensés pour 10 000 habitants. Moyenne de l'île : ${taux(moyenne)}.`),
+    el("ol", { className: "rangs" }, ...classe.slice(0, 6).map(rang)),
+    el("p", { className: "doux" }, "Un chiffre bas peut aussi vouloir dire que les lieux n'ont pas encore été recensés."),
+    el("button", { className: "b", style: "width:100%", onclick: () => allerBord(2) }, "Comparer toutes les communes")
+  ];
+}
+function allerBord(i) { pageBord = i; dessinerBord(); $("#bord").scrollTop = 0; }
 function voirCommune(nom) {
   filtre = "tous"; pmr = false;
   document.querySelectorAll("#filtres button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === "tous"));
@@ -548,12 +586,11 @@ function voirCommune(nom) {
 }
 const retourMenu = () => el("button", { className: "retour", onclick: () => { fermer(); ouvrirMenu(); } }, "‹ Menu");
 function dessinerBord() {
-  $("#bord").replaceChildren(el("h2", {}, "Tableau de bord"),
-    ...(lieux.length ? [
-      el("p", { className: "chiffre" }, el("strong", {}, String(lieux.length)), " lieux recensés à La Réunion"),
-      ...TABLEAUX.flatMap(tableau),
-      el("p", { className: "doux" }, "Touchez un titre de colonne pour trier, ou une commune pour voir ses lieux.")
-    ] : [el("p", {}, "Les données ne sont pas encore chargées. Vérifiez votre connexion.")]));
+  $("#bord").replaceChildren(
+    el("div", { className: "onglets", role: "tablist", ariaLabel: "Pages du tableau de bord" }, ...PAGES_BORD.map((p, i) =>
+      el("button", { role: "tab", ariaSelected: String(i === pageBord), onclick: () => allerBord(i) }, p.onglet))),
+    ...(lieux.length ? PAGES_BORD[pageBord].contenu().filter(Boolean)
+      : [el("p", {}, "Les données ne sont pas encore chargées. Vérifiez votre connexion.")]));
 }
 
 const fermerMenu = () => $("#tiroir").close();
