@@ -1,4 +1,4 @@
-# Guide de mise en ligne
+# Dolo : guide de mise en ligne
 
 Comptez un ordinateur, une adresse e-mail de l'association et environ une heure. Aucune carte bancaire n'est nécessaire.
 Les intitulés des menus peuvent changer légèrement.

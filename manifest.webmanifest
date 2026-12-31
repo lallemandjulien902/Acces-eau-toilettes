@@ -1,6 +1,7 @@
 {
-  "name": "Toilettes et points d'eau à La Réunion",
-  "short_name": "Toilettes 974",
+  "name": "Dolo",
+  "short_name": "Dolo",
+  "description": "Toilettes, douches et points d'eau à La Réunion",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

@@ -17,9 +17,9 @@ Sillages est une association loi 1901 de La Réunion, engagée pour la justice s
 
 Elle accompagne des projets concrets au plus près des habitants, et produit des études et des outils utiles au territoire, notamment sur l'accès à l'eau et à l'hygiène.
 
-## Pourquoi cette application ?
+## Pourquoi Dolo ?
 
-Trouver des toilettes, une douche ou un point d'eau en état de marche ne devrait pas être un parcours du combattant. Chaque signalement aide les autres usagers et alimente une base de données pour toute l'île.
+Trouver des toilettes, une douche ou un point d'eau en état de marche ne devrait pas être un parcours du combattant. Avec Dolo, chaque signalement aide les autres usagers et alimente une base de données pour toute l'île.
 
 {blog}
 
@@ -52,11 +52,11 @@ Trouver des toilettes, une douche ou un point d'eau en état de marche ne devrai
 
 ## Bon à savoir
 
-- L'application ne garantit pas que l'eau est potable : fiez-vous à l'affichage sur place.
+- Dolo ne garantit pas que l'eau est potable : fiez-vous à l'affichage sur place.
 - Sans réseau, votre signalement est gardé puis envoyé à la prochaine ouverture avec connexion, mais sans les photos.`
   },
   {
-    titre: "Installer l'application",
+    titre: "Installer Dolo",
     texte: `
 {installer}
 
@@ -98,7 +98,7 @@ Pour toute question ou demande de suppression : {contact}`
     texte: `
 ## Éditeur
 
-{association}, association loi 1901, La Réunion
+Dolo est une application de {association}, association loi 1901, La Réunion.
 
 Contact : {contact}
 
