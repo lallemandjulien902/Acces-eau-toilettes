@@ -58,6 +58,9 @@ Testez d'abord sur une commune, avec quelques bénévoles, puis faites des QR co
 Si un bandeau « Erreur dans formulaires.js » apparaît dans l'application, il manque souvent une virgule ou un guillemet.
 Pour revenir en arrière : dans `formulaires.js`, **History**, ouvrez la version précédente et recopiez son contenu.
 
+## Modifier les pages du menu
+Textes de « Qui sommes-nous », « Mode d'emploi », « Mentions légales »… : fichier `pages.js`, même méthode que pour les questions.
+
 ## Modérer
 Page `moderation.html` de l'application : photos à vérifier, lieux proposés, commentaires, masquage des abus.
 

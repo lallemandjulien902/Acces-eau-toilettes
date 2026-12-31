@@ -180,7 +180,8 @@ async function viderAttente() {
 }
 
 /* ---------- carte et liste ---------- */
-const carte = L.map("carte", { minZoom: 9, maxZoom: 19 }).setView([-21.13, 55.53], 10);
+const carte = L.map("carte", { minZoom: 9, maxZoom: 19, zoomControl: false }).setView([-21.13, 55.53], 10);
+L.control.zoom({ position: "bottomright", zoomInTitle: "Zoomer", zoomOutTitle: "Dézoomer" }).addTo(carte);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>'
 }).addTo(carte);
@@ -232,7 +233,7 @@ function ouvrir(l) {
   const acces = [l.acces_pmr === true && "Accessible PMR", l.acces_pmr === false && "Non accessible PMR",
     l.payant === true && "Payant", l.horaires && "Horaires : " + l.horaires].filter(Boolean).join(". ");
   montrer(
-    el("h2", {}, nomDe(l)), el("p", { className: "doux" }, TYPES[l.type] + (acces ? ". " + acces : "")),
+    el("h2", {}, nomDe(l)), (l.nom || acces) && el("p", { className: "doux" }, [l.nom && TYPES[l.type], acces].filter(Boolean).join(". ")),
     l.precisions && el("p", { className: "doux" }, l.precisions),
     el("p", { className: "etat " + (e?.etat || "") }, e ? ETATS[e.etat] : "Aucun signalement pour l'instant"),
     e && el("p", { className: "doux" }, "Signalé " + anciennete(e.cree_le)),
@@ -341,25 +342,25 @@ $("#filtres").onclick = e => {
   dessiner();
 };
 function basculer(liste) {
-  $("#liste").hidden = !liste; $("#vue").textContent = liste ? "Carte" : "Liste";
+  $("#liste").hidden = !liste; $("#vue span").textContent = liste ? "Carte" : "Liste"; $("#position").hidden = liste;
   if (liste) dessinerListe(); else carte.invalidateSize();
 }
 $("#vue").onclick = () => { placer(false); basculer($("#liste").hidden); };
 $("#position").onclick = () => {
   if (!navigator.geolocation) return toast("La géolocalisation n'est pas disponible sur cet appareil.");
-  toast("Recherche de votre position…");
+  const b = $("#position"); b.classList.add("cherche");
   navigator.geolocation.getCurrentPosition(p => {
-    $("#toast").hidden = true;
+    b.classList.remove("cherche");
     const pos = L.latLng(p.coords.latitude, p.coords.longitude);
     if (pos.lat < ZONE.s || pos.lat > ZONE.n || pos.lng < ZONE.o || pos.lng > ZONE.e) return toast("Vous semblez être en dehors de La Réunion.");
-    moi = pos;
+    moi = pos; b.classList.add("situe");
     marqueurMoi?.remove();
     marqueurMoi = L.marker(moi, { interactive: false, icon: L.divIcon({ className: "", iconSize: [18, 18], html: '<div class="moi"></div>' }) }).addTo(carte);
     carte.setView(moi, 16);
     if (!$("#liste").hidden) dessinerListe();
-  }, () => toast("Position indisponible. Autorisez la localisation dans les réglages du navigateur."), { enableHighAccuracy: true, timeout: 15000 });
+  }, () => { b.classList.remove("cherche"); toast("Position indisponible. Autorisez la localisation dans les réglages du navigateur."); }, { enableHighAccuracy: true, timeout: 15000 });
 };
-function placer(oui) { $("#viseur").hidden = $("#placer").hidden = !oui; }
+function placer(oui) { $("#viseur").hidden = $("#placer").hidden = !oui; $("main").classList.toggle("placement", oui); }
 $("#ajouter").onclick = () => { basculer(false); placer(true); };
 $("#annuler").onclick = () => placer(false);
 $("#valider").onclick = () => {
@@ -368,24 +369,110 @@ $("#valider").onclick = () => {
   if (p.lat < ZONE.s || p.lat > ZONE.n || p.lng < ZONE.o || p.lng > ZONE.e) return toast("Cet emplacement est en dehors de La Réunion.");
   placer(false); formulaireLieu(p);
 };
-$("#apropos").onclick = () => montrer(
-  el("h2", {}, "À propos"),
-  el("p", {}, `Application participative proposée par ${C.association || "l'association"}. Contact : ${C.contact || "à compléter"}.`),
-  el("p", {}, "Couleurs et formes : rond vert, fonctionne. Carré arrondi orange, problème. Carré rouge, fermé ou hors service. Rond gris, aucun signalement."),
-  C.blog && el("p", {}, el("a", { href: C.blog, target: "_blank", rel: "noopener" }, "Découvrir le blog de " + C.association)),
-  C.soutien && el("a", { className: "b p lien", href: C.soutien, target: "_blank", rel: "noopener" }, "Nous soutenir"),
-  el("h2", { style: "margin-top:20px" }, "Installer l'application"),
-  invite && el("button", { className: "b", onclick: () => { invite.prompt(); invite = null; } }, "Installer sur ce téléphone"),
-  el("p", {}, "iPhone : dans Safari, touchez Partager puis « Sur l'écran d'accueil ». Android : dans Chrome, ouvrez le menu puis « Ajouter à l'écran d'accueil » ou « Installer »."),
-  el("h2", {}, "Vos données"),
-  el("p", {}, "Aucun compte n'est demandé. Votre position sert à centrer la carte et n'est pas enregistrée. Seuls l'état du lieu, la date, vos réponses, votre commentaire, vos photos et l'emplacement du lieu proposé sont conservés. Les données cachées des photos, dont la position GPS, sont supprimées avant l'envoi. Les hébergeurs (site, base de données, fond de carte) reçoivent votre adresse IP pour des raisons techniques. Pour toute demande, écrivez au contact ci-dessus."),
-  el("p", { className: "doux" }, "Carte et lieux d'origine : © contributeurs OpenStreetMap, licence ODbL."));
+
+/* ---------- recherche d'adresse (IGN, Géoplateforme) ---------- */
+let attenteRecherche, requete, marqueurRecherche = null;
+const simple = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function ouvrirRecherche(oui) {
+  $("#recherche").hidden = !oui;
+  if (oui) { placer(false); $("#q").focus(); } else {
+    clearTimeout(attenteRecherche); requete?.abort();
+    $("#resultats").hidden = true; $("#resultats").replaceChildren(); $("#q").value = ""; $("#q").blur();
+  }
+}
+async function rechercher() {
+  const q = $("#q").value.trim();
+  requete?.abort(); clearTimeout(attenteRecherche);
+  if (q.length < 3) { $("#resultats").hidden = true; return; }
+  const mots = simple(q).split(/\s+/);
+  const nosLieux = lieux.filter(l => l.nom && mots.every(m => simple(l.nom).includes(m))).slice(0, 4)
+    .map(l => resultat(l.nom, TYPES[l.type] + " de l'application", () => { carte.setView([l.latitude, l.longitude], 18); ouvrir(l); }));
+  const montrerResultats = (...n) => { $("#resultats").replaceChildren(...nosLieux, ...n); $("#resultats").hidden = false; };
+  montrerResultats(el("li", {}, el("p", {}, "Recherche…")));
+  const c = requete = new AbortController();
+  try {
+    const r = await fetch("https://data.geopf.fr/geocodage/search?" + new URLSearchParams({ q, index: "address,poi", limit: 30, lat: -21.13, lon: 55.53, autocomplete: 1 }), { signal: c.signal });
+    if (!r.ok) throw new Error(r.status);
+    const vus = new Set(), trouves = [];
+    for (const f of (await r.json()).features || []) {
+      const [lon, lat] = f.geometry.coordinates, p = f.properties;
+      const titre = p._type === "poi" ? p.toponym : p.name, ville = [].concat(p.city || [])[0] || "";
+      const cle = titre + ville;
+      if (!titre || lat < ZONE.s || lat > ZONE.n || lon < ZONE.o || lon > ZONE.e || vus.has(cle) || trouves.length === 8) continue;
+      vus.add(cle);
+      trouves.push(resultat(titre, ville === titre ? "Commune" : ville || [].concat(p.category || [])[0] || "", () => {
+        marqueurRecherche?.remove();
+        marqueurRecherche = L.marker([lat, lon], { interactive: false, icon: L.divIcon({ className: "", iconSize: [30, 30], iconAnchor: [15, 36], html: '<div id="cherche"></div>' }) }).addTo(carte);
+        carte.setView([lat, lon], p.type === "municipality" || ville === titre ? 14 : 16);
+      }));
+    }
+    montrerResultats(...(trouves.length || nosLieux.length ? trouves : [el("li", {}, el("p", {}, "Aucun résultat à La Réunion. Essayez avec le nom de la commune."))]));
+  } catch (e) {
+    if (e.name !== "AbortError") montrerResultats(el("li", {}, el("p", {}, "La recherche d'adresse ne répond pas. Vérifiez votre connexion.")));
+  }
+}
+function resultat(titre, detail, action) {
+  return el("li", {}, el("button", { type: "button", onclick: () => { ouvrirRecherche(false); basculer(false); action(); } }, titre, detail && el("small", {}, detail)));
+}
+$("#loupe").onclick = () => ouvrirRecherche(true);
+$("#fermerRecherche").onclick = () => ouvrirRecherche(false);
+$("#q").oninput = () => { clearTimeout(attenteRecherche); attenteRecherche = setTimeout(rechercher, 350); };
+$("#q").onkeydown = e => { if (e.key === "Escape") ouvrirRecherche(false); };
+$("#recherche").onsubmit = e => { e.preventDefault(); rechercher(); };
+
+/* ---------- menu et pages ---------- */
+const lienExterne = (href, texte, className = "") => el("a", { href, className, target: "_blank", rel: "noopener" }, texte);
+function avecLiens(t) {
+  t = t.replaceAll("{association}", C.association || "").replaceAll("{contact}", C.contact || "");
+  return t.split(/(https?:\/\/[^\s)]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/).map((m, i) =>
+    i % 2 ? (m.includes("@") ? el("a", { href: "mailto:" + m }, m) : lienExterne(m, m.replace(/^https?:\/\//, ""))) : m);
+}
+const SPECIAUX = {
+  "{soutenir}": () => C.soutien && lienExterne(C.soutien, "Nous soutenir", "b p lien"),
+  "{blog}": () => C.blog && el("p", {}, lienExterne(C.blog, "Découvrir le blog de " + C.association)),
+  "{installer}": () => invite
+    ? el("button", { className: "b p", style: "width:100%", onclick: () => { invite.prompt(); invite = null; fermer(); } }, "Installer sur ce téléphone")
+    : matchMedia("(display-mode: standalone)").matches && el("p", {}, "L'application est déjà installée sur cet appareil."),
+  "{legende}": () => el("div", { className: "legende" }, ...[["ok", "Fonctionne"], ["probleme", "Problème signalé"], ["hors_service", "Fermé ou hors service"], ["", "Aucun signalement"]]
+    .map(([c, t]) => el("div", {}, el("span", { className: "pin " + c, ariaHidden: "true" }, "WC"), t)))
+};
+function miseEnPage(texte) {
+  const n = []; let ul = null, p = null;
+  for (const brut of String(texte || "").split("\n")) {
+    const l = brut.trim();
+    if (l.startsWith("- ")) { if (!ul) n.push(ul = el("ul")); ul.append(el("li", {}, ...avecLiens(l.slice(2)))); p = null; continue; }
+    ul = null;
+    if (!l) p = null;
+    else if (SPECIAUX[l]) { const x = SPECIAUX[l](); if (x) n.push(x); p = null; }
+    else if (l.startsWith("## ")) { n.push(el("h3", {}, l.slice(3))); p = null; }
+    else if (p) p.append(" ", ...avecLiens(l));
+    else n.push(p = el("p", {}, ...avecLiens(l)));
+  }
+  return n;
+}
+const fermerMenu = () => $("#tiroir").close();
+function ouvrirMenu() {
+  $("#tiroir").replaceChildren(
+    el("div", { className: "haut" }, el("img", { src: "logo-sillages.png", alt: "" }), el("span", {}, C.association || "Menu"),
+      el("button", { className: "ic", ariaLabel: "Fermer le menu", onclick: fermerMenu }, "✕")),
+    ...(Array.isArray(window.PAGES) ? window.PAGES : []).map(p => el("button", { className: "e", onclick: () => {
+      fermerMenu();
+      montrer(el("button", { className: "retour", onclick: () => { fermer(); ouvrirMenu(); } }, "‹ Menu"), el("h2", {}, p.titre), ...miseEnPage(p.texte));
+    } }, p.titre)),
+    ...(C.blog ? [lienExterne(C.blog, "Blog de " + C.association, "e")] : []),
+    ...(C.contact ? [el("a", { className: "e", href: "mailto:" + C.contact }, "Nous écrire")] : []),
+    ...(C.soutien ? [lienExterne(C.soutien, "Nous soutenir", "b p lien don")] : []));
+  $("#tiroir").showModal(); $("#tiroir").scrollTop = 0;
+}
+$("#menu").onclick = ouvrirMenu;
+$("#tiroir").onclick = e => { if (e.target === $("#tiroir")) fermerMenu(); };
 
 /* ---------- démarrage ---------- */
+if (!Array.isArray(window.PAGES)) erreurFormulaire ||= "Erreur dans pages.js : vérifiez les accents graves, accolades et virgules.";
 let invite = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); invite = e; });
-for (const [id, lien] of [["logo", C.blog], ["blog", C.blog], ["don", C.soutien]])
-  if (lien) $("#" + id).href = lien; else if (id !== "logo") $("#" + id).hidden = true;
+if (C.blog) $("#logo").href = C.blog;
+if (C.soutien) $("#don").href = C.soutien; else $("#don").hidden = true;
 charger().then(viderAttente);
 addEventListener("online", viderAttente);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(console.error);

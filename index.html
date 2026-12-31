@@ -5,29 +5,45 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Toilettes et points d'eau à La Réunion</title>
 <meta name="description" content="Trouver et signaler l'état des toilettes, douches et points d'eau à La Réunion.">
-<meta name="theme-color" content="#a5d3cb">
+<meta name="theme-color" content="#a5d4cc">
 <meta name="apple-mobile-web-app-title" content="Toilettes 974">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
 <link rel="stylesheet" href="leaflet.css">
 <link rel="stylesheet" href="MarkerCluster.css">
 <style>
-:root{--encre:#23302e;--doux:#4f615e;--fond:#fff;--gris:#e6f2ef;--trait:#b9d6d0;--marque:#2b3a38;--menthe:#a5d3cb;
+:root{--encre:#23302e;--doux:#4f615e;--fond:#fff;--gris:#e6f2ef;--trait:#b9d6d0;--marque:#2b3a38;--menthe:#a5d4cc;
 --ok:#1b7a43;--probleme:#a85a00;--hs:#b3261e;--inconnu:#5f7077}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
+html{background:var(--menthe)}
 body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--encre);background:var(--fond);display:flex;flex-direction:column;height:100dvh}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid #f2a900;outline-offset:2px}
-header{background:var(--menthe);color:var(--marque);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{position:relative;background:var(--menthe);color:var(--marque);padding:calc(8px + env(safe-area-inset-top)) 8px 8px;display:flex;align-items:center;gap:8px}
 h1{font-size:1.05rem;margin:0;line-height:1.25;flex:1}
-header img{width:52px;height:52px;display:block}
-header button{background:none;border:1px solid var(--marque);color:var(--marque);border-radius:8px;min-height:40px;padding:4px 12px;white-space:nowrap}
-#liens{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--gris);padding:6px 14px}
-#liens a{color:var(--marque);display:flex;align-items:center;min-height:40px}
-#liens .don{background:var(--marque);color:#fff;text-decoration:none;font-weight:600;border-radius:20px;padding:0 16px}
+header img{width:56px;height:52px;object-fit:contain;display:block}
+.ic{background:none;border:0;border-radius:50%;width:46px;height:46px;padding:11px;flex:none;color:inherit}
+svg{display:block;width:24px;height:24px}
+#recherche{position:absolute;inset:env(safe-area-inset-top) 0 0;background:var(--menthe);display:flex;align-items:center;gap:6px;padding:8px}
+#recherche input{flex:1;min-width:0;border:0;border-radius:24px;padding:12px 18px;background:#fff}
+#resultats{position:absolute;inset:0;z-index:700;overflow:auto;background:#fff;margin:0;padding:0 14px;list-style:none}
+#resultats button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--trait);padding:13px 0;min-height:52px}
+#resultats small{display:block;color:var(--doux)}#resultats p{color:var(--doux)}
+#position{position:absolute;right:12px;bottom:30px;z-index:450;width:52px;height:52px;padding:12px;border-radius:50%;border:0;background:#fff;color:var(--marque);box-shadow:0 1px 6px #0006}
+#position svg{width:28px;height:28px}
+#position.situe{color:#1769e0}
+#position.cherche{animation:pouls 1s infinite alternate}
+@keyframes pouls{to{background:var(--menthe)}}
+@media(prefers-reduced-motion:reduce){#position.cherche{animation:none;background:var(--menthe)}}
+.leaflet-bottom.leaflet-right .leaflet-control-zoom{margin:0 17px 98px 0;border:0;box-shadow:0 1px 6px #0006;border-radius:10px;overflow:hidden}
+.leaflet-touch .leaflet-bar a,.leaflet-bar a{width:42px;height:42px;line-height:42px;color:var(--marque)}
+.leaflet-bottom.leaflet-right{display:flex;flex-direction:column;align-items:flex-end}
+.leaflet-control-attribution{position:absolute;right:0;bottom:0;white-space:nowrap}
+.placement #position{bottom:190px}.placement .leaflet-control-zoom{display:none}
+#cherche{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--marque);border:3px solid #fff;box-shadow:0 1px 5px #0008}
 #info{background:#fff3d6;padding:8px 14px;font-size:.9rem}
 #filtres{display:flex;gap:8px;padding:8px 14px;overflow-x:auto;border-bottom:1px solid var(--trait)}
 #filtres button{border:1px solid var(--trait);background:#fff;border-radius:20px;min-height:40px;padding:4px 14px;white-space:nowrap}
@@ -38,8 +54,17 @@ main{flex:1;position:relative;min-height:0}
 #liste button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--trait);padding:12px 0}
 #liste small{color:var(--doux);display:block}
 #liste .pin{flex:none}
-nav{display:flex;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--trait);background:#fff}
-nav button{flex:1;min-height:48px;padding:4px 6px}
+nav{display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--trait);background:#fff}
+nav>*{flex:1;min-height:56px;padding:6px 4px;border:0;border-radius:12px;background:none;color:var(--marque);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.84rem;font-weight:600;text-decoration:none;text-align:center;line-height:1.15}
+nav .p{background:var(--marque);color:#fff;flex:1.3}
+#tiroir{margin:0;width:min(320px,86vw);max-width:none;height:100dvh;max-height:none;border-radius:0 18px 18px 0;padding:0 0 calc(16px + env(safe-area-inset-bottom))}
+#tiroir .haut{background:var(--menthe);padding:calc(16px + env(safe-area-inset-top)) 18px 16px;display:flex;align-items:center;gap:12px;font-weight:700}
+#tiroir .haut img{width:64px;height:64px}#tiroir .haut span{flex:1}
+#tiroir .e{display:flex;align-items:center;width:100%;min-height:54px;padding:8px 20px;border:0;border-bottom:1px solid var(--gris);background:none;text-align:left;text-decoration:none;color:inherit}
+#tiroir .don{margin:18px 18px 0}
+#fiche h3{font-size:1.02rem;margin:20px 0 6px}#fiche ul{padding-left:20px}#fiche li{margin:5px 0}#fiche a:not(.b){color:#1d5f57}
+.retour{border:0;background:none;padding:8px 0;margin:-6px 0 6px;color:#1d5f57;font-weight:600}
+.legende div{display:flex;align-items:center;gap:12px;margin:8px 0}
 .b{border:1px solid var(--marque);background:#fff;color:var(--marque);border-radius:10px;min-height:48px;padding:8px 14px;font-weight:600}
 .b.p{background:var(--marque);color:#fff}
 .b:disabled{opacity:.6}
@@ -82,8 +107,16 @@ input[type=file]{width:100%;border:1px dashed #82979d;border-radius:10px;padding
 </style>
 </head>
 <body>
-<header><a id="logo" target="_blank" rel="noopener"><img src="logo-sillages.png" alt="Sillages, ouvrir le blog"></a><h1>Toilettes et points d'eau à La Réunion</h1><button id="apropos">À propos</button></header>
-<div id="liens"><a id="blog" target="_blank" rel="noopener">Blog de Sillages</a><a id="don" class="don" target="_blank" rel="noopener">Nous soutenir</a></div>
+<header>
+  <button id="menu" class="ic" aria-label="Ouvrir le menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <a id="logo" target="_blank" rel="noopener"><img src="logo-sillages.png" alt="Sillages, ouvrir le blog"></a>
+  <h1>Toilettes et points d'eau à La Réunion</h1>
+  <button id="loupe" class="ic" aria-label="Rechercher une adresse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+  <form id="recherche" role="search" hidden>
+    <button type="button" id="fermerRecherche" class="ic" aria-label="Fermer la recherche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+    <input id="q" type="search" placeholder="Adresse, plage, quartier…" aria-label="Adresse, plage ou quartier" autocomplete="off" enterkeyhint="search">
+  </form>
+</header>
 <div id="info" role="status" hidden></div>
 <div id="filtres" role="group" aria-label="Filtrer les lieux">
   <button data-f="tous" aria-pressed="true">Tous</button>
@@ -94,7 +127,9 @@ input[type=file]{width:100%;border:1px dashed #82979d;border-radius:10px;padding
 </div>
 <main>
   <div id="carte" aria-label="Carte des lieux"></div>
+  <button id="position" aria-label="Me situer" title="Me situer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 1.5V5M12 19v3.5M1.5 12H5M19 12h3.5"/></svg></button>
   <ul id="liste" hidden></ul>
+  <ul id="resultats" hidden></ul>
   <div id="viseur" hidden></div>
   <div id="placer" hidden>
     <p>Déplacez la carte pour mettre la croix sur l'emplacement exact.</p>
@@ -102,14 +137,16 @@ input[type=file]{width:100%;border:1px dashed #82979d;border-radius:10px;padding
   </div>
 </main>
 <nav>
-  <button class="b" id="position">Me situer</button>
-  <button class="b" id="vue">Liste</button>
-  <button class="b p" id="ajouter">Ajouter</button>
+  <button id="vue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Liste</span></button>
+  <button id="ajouter" class="p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Ajouter un lieu</span></button>
+  <a id="don" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg><span>Nous soutenir</span></a>
 </nav>
 <dialog id="fiche"><button class="x" aria-label="Fermer">✕</button><div id="contenu"></div></dialog>
+<dialog id="tiroir" aria-label="Menu"></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="config.js"></script>
 <script src="formulaires.js"></script>
+<script src="pages.js"></script>
 <script src="leaflet.js"></script>
 <script src="leaflet.markercluster.js"></script>
 <script src="app.js"></script>

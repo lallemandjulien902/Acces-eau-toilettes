@@ -1,0 +1,123 @@
+/* ====================================================================
+   LES PAGES DU MENU
+   Modifiez librement les textes entre les accents graves ( ` ).
+
+   Une ligne vide        nouveau paragraphe
+   ## Titre              sous-titre
+   - Texte               élément de liste
+   {association} {contact}                 repris de config.js
+   {legende} {installer} {soutenir} {blog} blocs spéciaux, seuls sur leur ligne
+   Les adresses web et e-mail deviennent des liens automatiquement.
+   ==================================================================== */
+window.PAGES = [
+  {
+    titre: "Qui sommes-nous ?",
+    texte: `
+Sillages est une association loi 1901 de La Réunion, engagée pour la justice sociale et environnementale et un développement soutenable.
+
+Elle accompagne des projets concrets au plus près des habitants, et produit des études et des outils utiles au territoire, notamment sur l'accès à l'eau et à l'hygiène.
+
+## Pourquoi cette application ?
+
+Trouver des toilettes, une douche ou un point d'eau en état de marche ne devrait pas être un parcours du combattant. Chaque signalement aide les autres usagers et alimente une base de données pour toute l'île.
+
+{blog}
+
+{soutenir}`
+  },
+  {
+    titre: "Mode d'emploi",
+    texte: `
+## Trouver un lieu
+
+- Touchez la cible, en bas à droite de la carte, pour vous situer.
+- Touchez la loupe pour chercher une adresse, une plage ou un quartier.
+- Touchez un nombre sur la carte pour voir les lieux regroupés.
+- « Liste » affiche les lieux du plus proche au plus éloigné.
+
+## Comprendre les couleurs
+
+{legende}
+
+## Signaler l'état d'un lieu
+
+- Touchez le lieu, puis « Signaler l'état ».
+- Répondez aux questions et ajoutez une photo si vous le souhaitez.
+- Votre signalement est visible tout de suite. Les photos le sont après vérification.
+
+## Ajouter un lieu manquant
+
+- Touchez « Ajouter », zoomez et placez la croix au bon endroit.
+- Remplissez le formulaire. Le lieu apparaît après vérification par l'association.
+
+## Bon à savoir
+
+- L'application ne garantit pas que l'eau est potable : fiez-vous à l'affichage sur place.
+- Sans réseau, votre signalement est gardé puis envoyé à la prochaine ouverture avec connexion, mais sans les photos.`
+  },
+  {
+    titre: "Installer l'application",
+    texte: `
+{installer}
+
+## Sur Android
+
+- Ouvrez cette page dans Chrome.
+- Touchez le menu à trois points, puis « Ajouter à l'écran d'accueil » ou « Installer ».
+
+## Sur iPhone
+
+- Ouvrez cette page dans Safari.
+- Touchez Partager, puis « Sur l'écran d'accueil ».`
+  },
+  {
+    titre: "Vos données",
+    texte: `
+Aucun compte n'est demandé pour utiliser l'application.
+
+## Ce qui est enregistré
+
+- L'état du lieu, la date, vos réponses et votre commentaire
+- Vos photos, sans leurs données cachées : la position GPS est retirée avant l'envoi
+- L'emplacement des lieux que vous proposez
+
+Les commentaires sont lus par l'association et ne sont jamais publiés. N'indiquez aucune donnée personnelle.
+
+## Ce qui n'est pas enregistré
+
+Votre position sert seulement à centrer la carte.
+
+## Services utilisés
+
+Pour fonctionner, l'application contacte GitHub (site), Supabase (base de données, hébergée à Londres), OpenStreetMap (fond de carte) et l'IGN (recherche d'adresse). Ces services reçoivent votre adresse IP. L'IGN reçoit aussi le texte de vos recherches.
+
+Pour toute question ou demande de suppression : {contact}`
+  },
+  {
+    titre: "Mentions légales",
+    texte: `
+## Éditeur
+
+{association}, association loi 1901, La Réunion
+
+Contact : {contact}
+
+L'adresse du siège, le numéro d'enregistrement et le nom du responsable de la publication seront ajoutés prochainement.
+
+## Hébergement
+
+Site : GitHub, Inc., États-Unis (https://github.com)
+
+Base de données et photos : Supabase (https://supabase.com)
+
+## Sources
+
+Carte et lieux d'origine : © contributeurs OpenStreetMap, licence ODbL (https://www.openstreetmap.org/copyright)
+
+Recherche d'adresse : IGN, Géoplateforme
+
+## Responsabilité
+
+Les signalements viennent du public. L'association les modère mais ne garantit ni leur exactitude, ni la potabilité de l'eau.`
+  }
+];
