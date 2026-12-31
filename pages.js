@@ -33,7 +33,7 @@ Trouver des toilettes, une douche ou un point d'eau en état de marche ne devrai
 - Touchez la cible, en bas à droite de la carte, pour vous situer.
 - Touchez la loupe pour chercher une adresse, une plage ou un quartier.
 - Touchez un nombre sur la carte pour voir les lieux regroupés.
-- « Liste » affiche les lieux du plus proche au plus éloigné.
+- « Liste » classe les lieux par commune : touchez une commune pour l'ouvrir.
 
 ## Comprendre les couleurs
 
@@ -114,7 +114,7 @@ Base de données et photos : Supabase (https://supabase.com)
 
 Carte et lieux d'origine : © contributeurs OpenStreetMap, licence ODbL (https://www.openstreetmap.org/copyright)
 
-Recherche d'adresse : IGN, Géoplateforme
+Recherche d'adresse et limites des communes : IGN
 
 ## Responsabilité
 

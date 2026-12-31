@@ -4,7 +4,7 @@ const URL_API = (C.supabaseUrl || "").trim().replace(/\/+$/, "").replace(/\/rest
 const CLE = (C.supabaseCle || "").trim();
 const DEMO = !URL_API || !CLE;
 const ZONE = { s: -21.45, n: -20.8, o: 55.15, e: 55.9 };
-const TYPES = { toilettes: "Toilettes", douche: "Douche", point_eau: "Point d'eau" };
+const TYPES = { douche: "Douche", toilettes: "Toilettes", point_eau: "Point d'eau" };
 const ETATS = { ok: "Ça fonctionne", probleme: "Problème signalé", hors_service: "Fermé ou hors service" };
 const ICONES = {
   toilettes: "WC",
@@ -50,6 +50,26 @@ function nomDe(l) { return l.nom || TYPES[l.type]; }
 function distance(l) {
   const c = moi || carte.getCenter();
   return L.latLng(c).distanceTo([l.latitude, l.longitude]);
+}
+
+/* ---------- communes ---------- */
+const communes = new Map(); // mémorise le résultat pour chaque lieu
+function communeDe(l) {
+  if (communes.has(l.id)) return communes.get(l.id);
+  const x = l.longitude, y = l.latitude, k = Math.cos(y * Math.PI / 180);
+  let nom = "", proche = Infinity;
+  for (const [n, zones] of window.COMMUNES || []) for (const z of zones) {
+    let dedans = false;
+    for (let i = 0, j = z.length - 1; i < z.length; j = i++) {
+      const [xi, yi] = z[i], [xj, yj] = z[j];
+      if (yi > y !== yj > y && x < (xj - xi) * (y - yi) / (yj - yi) + xi) dedans = !dedans;
+      const d = ((xi - x) * k) ** 2 + (yi - y) ** 2;
+      if (d < proche) { proche = d; nom = n; } // bord de mer : commune la plus proche
+    }
+    if (dedans) { communes.set(l.id, n); return n; }
+  }
+  communes.set(l.id, nom || "Autres lieux");
+  return communes.get(l.id);
 }
 
 /* ---------- données ---------- */
@@ -201,15 +221,34 @@ function dessiner() {
       .on("click", () => ouvrir(l))));
   if (!$("#liste").hidden) dessinerListe();
 }
+const ouvertes = new Set(); // communes dépliées
+function ligne({ l, d }) {
+  const e = etats[l.id], icone = el("span", { ariaHidden: "true" });
+  icone.innerHTML = pin(l); // uniquement du balisage interne, aucun texte du public
+  const loin = moi && `à ${d < 1000 ? Math.round(d / 10) * 10 + " m" : (d / 1000).toFixed(1).replace(".", ",") + " km"} de vous`;
+  const detail = [l.nom && TYPES[l.type], loin].filter(Boolean).join(", ");
+  return el("button", { onclick: () => ouvrir(l) }, icone, el("span", {}, nomDe(l), detail && el("small", {}, detail),
+    el("small", {}, e ? `${ETATS[e.etat]}, ${anciennete(e.cree_le)}` : "Aucun signalement")));
+}
+const sansArticle = n => n.replace(/^(L'|Les |Le |La )/, "");
 function dessinerListe() {
-  const v = visibles().map(l => ({ l, d: distance(l) })).sort((a, b) => a.d - b.d).slice(0, 50);
-  $("#liste").replaceChildren(...(v.length ? v.map(({ l, d }) => {
-    const e = etats[l.id], icone = el("span", { ariaHidden: "true" });
-    icone.innerHTML = pin(l); // uniquement du balisage interne, aucun texte du public
-    return el("li", {}, el("button", { onclick: () => ouvrir(l) }, icone, el("span", {}, nomDe(l),
-      el("small", {}, `${TYPES[l.type]}, à ${d < 1000 ? Math.round(d / 10) * 10 + " m" : (d / 1000).toFixed(1).replace(".", ",") + " km"} ${moi ? "de vous" : "du centre de la carte"}`),
-      el("small", {}, e ? `${ETATS[e.etat]}, ${anciennete(e.cree_le)}` : "Aucun signalement"))));
-  }) : [el("li", { className: "doux" }, "Aucun lieu pour ce filtre.")]));
+  const groupes = new Map();
+  for (const l of visibles()) {
+    const c = communeDe(l);
+    if (!groupes.has(c)) groupes.set(c, []);
+    groupes.get(c).push({ l, d: distance(l) });
+  }
+  const ici = moi && communeDe({ id: `moi ${moi.lat} ${moi.lng}`, latitude: moi.lat, longitude: moi.lng });
+  if (ici && !ouvertes.size) ouvertes.add(ici);
+  const noms = [...groupes.keys()].sort((a, b) => (b === ici) - (a === ici) || sansArticle(a).localeCompare(sansArticle(b), "fr"));
+  $("#liste").replaceChildren(...(noms.length ? noms.map(c => {
+    const g = groupes.get(c).sort((a, b) => moi ? a.d - b.d : !a.l.nom - !b.l.nom || nomDe(a.l).localeCompare(nomDe(b.l), "fr", { numeric: true }));
+    const d = el("details", { open: ouvertes.has(c) }, el("summary", {}, c, c === ici && el("small", {}, "votre commune"), el("b", {}, String(g.length))));
+    const remplir = () => { if (d.children.length === 1) d.append(...g.map(ligne)); };
+    if (d.open) remplir();
+    d.ontoggle = () => { if (d.open) { remplir(); ouvertes.add(c); } else ouvertes.delete(c); };
+    return d;
+  }) : [el("p", { className: "doux" }, "Aucun lieu pour ce filtre.")]));
 }
 
 /* ---------- fenêtres ---------- */
@@ -233,7 +272,7 @@ function ouvrir(l) {
   const acces = [l.acces_pmr === true && "Accessible PMR", l.acces_pmr === false && "Non accessible PMR",
     l.payant === true && "Payant", l.horaires && "Horaires : " + l.horaires].filter(Boolean).join(". ");
   montrer(
-    el("h2", {}, nomDe(l)), (l.nom || acces) && el("p", { className: "doux" }, [l.nom && TYPES[l.type], acces].filter(Boolean).join(". ")),
+    el("h2", {}, nomDe(l)), el("p", { className: "doux" }, [l.nom && TYPES[l.type], communeDe(l), acces].filter(Boolean).join(". ")),
     l.precisions && el("p", { className: "doux" }, l.precisions),
     el("p", { className: "etat " + (e?.etat || "") }, e ? ETATS[e.etat] : "Aucun signalement pour l'instant"),
     e && el("p", { className: "doux" }, "Signalé " + anciennete(e.cree_le)),
@@ -338,11 +377,11 @@ function formulaireLieu(p) {
 $("#filtres").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   if ("pmr" in b.dataset) { pmr = !pmr; b.setAttribute("aria-pressed", pmr); }
-  else { filtre = b.dataset.f; document.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", x === b)); }
+  else { filtre = b.dataset.f === filtre ? "tous" : b.dataset.f; document.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", x.dataset.f === filtre)); }
   dessiner();
 };
 function basculer(liste) {
-  $("#liste").hidden = !liste; $("#vue span").textContent = liste ? "Carte" : "Liste"; $("#position").hidden = liste;
+  $("#liste").hidden = !liste; $("#vue span").textContent = liste ? "Carte" : "Liste"; $("#position").hidden = $("#logo").hidden = liste;
   if (liste) dessinerListe(); else carte.invalidateSize();
 }
 $("#vue").onclick = () => { placer(false); basculer($("#liste").hidden); };
@@ -471,7 +510,7 @@ $("#tiroir").onclick = e => { if (e.target === $("#tiroir")) fermerMenu(); };
 if (!Array.isArray(window.PAGES)) erreurFormulaire ||= "Erreur dans pages.js : vérifiez les accents graves, accolades et virgules.";
 let invite = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); invite = e; });
-if (C.blog) $("#logo").href = C.blog;
+if (C.blog) $("#logo").href = C.blog; else $("#logo").removeAttribute("href");
 if (C.soutien) $("#don").href = C.soutien; else $("#don").hidden = true;
 charger().then(viderAttente);
 addEventListener("online", viderAttente);

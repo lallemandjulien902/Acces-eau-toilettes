@@ -1,7 +1,7 @@
 {
   "name": "Dolo",
   "short_name": "Dolo",
-  "description": "Toilettes, douches et points d'eau à La Réunion",
+  "description": "Points d'eau et toilettes à La Réunion",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
