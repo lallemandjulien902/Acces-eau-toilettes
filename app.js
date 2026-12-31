@@ -205,7 +205,7 @@ async function viderAttente() {
 const carte = L.map("carte", { minZoom: 9, maxZoom: 19, zoomControl: false }).setView([-21.13, 55.53], 10);
 L.control.zoom({ position: "bottomright", zoomInTitle: "Zoomer", zoomOutTitle: "Dézoomer" }).addTo(carte);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>'
+  maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">contributeur·ices OpenStreetMap</a>'
 }).addTo(carte);
 const groupe = L.markerClusterGroup({
   showCoverageOnHover: false, maxClusterRadius: 45,
@@ -506,22 +506,22 @@ function miseEnPage(texte) {
 /* ---------- tableau de bord ----------
    Chaque page de PAGES_BORD est un onglet. Pour ajouter un tableau : une entrée de plus, avec ses colonnes.
    Chaque colonne compte les lieux qui passent son test ; « Total » est ajoutée toute seule.
-   parHabitants : 10000 affiche un taux au lieu d'un nombre. */
+   parHabitants : 1000 affiche un taux au lieu d'un nombre. */
 const PAR_TYPE = [["Douches", l => l.type === "douche"], ["Toilettes", l => l.type === "toilettes"], ["Points d'eau", l => l.type === "point_eau"]];
 const PAGES_BORD = [
   { onglet: "Résumé", contenu: resumeBord },
   { onglet: "Par commune", contenu: () => tableau({
     titre: "Nombre d'équipements", colonnes: PAR_TYPE,
     note: "Lieux recensés dans Dolo. Une commune peut avoir d'autres équipements, pas encore signalés." }) },
-  { onglet: "Par habitant", contenu: () => tableau({
-    titre: "Équipements pour 10 000 habitants", colonnes: PAR_TYPE, parHabitants: 10000,
-    note: "Permet de comparer les communes entre elles, quelle que soit leur taille. Les communes touristiques ou de randonnée ressortent plus haut : elles équipent aussi leurs visiteurs." }) }
+  { onglet: "Par habitant·e", contenu: () => tableau({
+    titre: "Équipements pour 1 000 habitant·es", colonnes: PAR_TYPE, parHabitants: 1000,
+    note: "Permet de comparer les communes entre elles, quelle que soit leur taille. Les communes touristiques ou de randonnée ressortent plus haut : elles équipent aussi leurs visiteur·euses." }) }
 ];
 let pageBord = 0;
 const HABITANTS = window.POPULATION?.communes || {};
 const somme = v => v.reduce((a, b) => a + b, 0);
 const nombre = n => Math.round(n).toLocaleString("fr-FR");
-const taux = n => n.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const taux = n => n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const alpha = (a, b) => sansArticle(a.nom).localeCompare(sansArticle(b.nom), "fr");
 // Une ligne par commune : { nom, hab, n: [nombre par colonne..., total] }
 function compter(colonnes) {
@@ -563,16 +563,16 @@ function tableau(t) {
 function resumeBord() {
   const d = compter(PAR_TYPE), hab = somme(d.map(x => x.hab)), dernier = PAR_TYPE.length;
   const total = i => somme(d.map(x => x.n[i]));
-  const unPour = n => n && hab ? `1 pour ${nombre(Math.round(hab / n / 100) * 100)} habitants` : "";
-  const classe = d.filter(x => x.hab).map(x => ({ ...x, t: x.n[dernier] / x.hab * 10000 })).sort((a, b) => a.t - b.t || alpha(a, b));
-  const moyenne = hab ? total(dernier) / hab * 10000 : 0;
+  const unPour = n => n && hab ? `1 pour ${nombre(Math.round(hab / n / 100) * 100)} habitant·es` : "";
+  const classe = d.filter(x => x.hab).map(x => ({ ...x, t: x.n[dernier] / x.hab * 1000 })).sort((a, b) => a.t - b.t || alpha(a, b));
+  const moyenne = hab ? total(dernier) / hab * 1000 : 0;
   const rang = x => el("li", {}, x.n[dernier] ? el("button", { onclick: () => voirCommune(x.nom) }, x.nom) : el("span", {}, x.nom),
     el("b", {}, x.t ? taux(x.t) : "0"));
   return [
     el("p", { className: "chiffre" }, el("strong", {}, nombre(total(dernier))), " équipements recensés à La Réunion"),
     el("div", { className: "tuiles" }, ...PAR_TYPE.map(([nom], i) => el("div", {}, el("strong", {}, nombre(total(i))), el("span", {}, nom), el("small", {}, unPour(total(i)))))),
     classe.length > 0 && el("h2", {}, "L'équipement des communes"),
-    classe.length > 0 && el("p", { className: "doux" }, `Communes avec le moins d'équipements recensés pour 10 000 habitants. Moyenne de l'île : ${taux(moyenne)}.`),
+    classe.length > 0 && el("p", { className: "doux" }, `Communes avec le moins d'équipements recensés pour 1 000 habitant·es. Moyenne de l'île : ${taux(moyenne)}.`),
     el("ol", { className: "rangs" }, ...classe.slice(0, 6).map(rang)),
     el("p", { className: "doux" }, "Un chiffre bas peut aussi vouloir dire que les lieux n'ont pas encore été recensés."),
     el("button", { className: "b", style: "width:100%", onclick: () => allerBord(2) }, "Comparer toutes les communes")

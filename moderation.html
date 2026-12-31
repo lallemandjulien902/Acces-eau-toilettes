@@ -28,7 +28,7 @@ input{font:inherit;width:100%;box-sizing:border-box;padding:12px;border:1px soli
 <main>
 <p id="msg" role="status"></p>
 <form id="entree">
-  <label for="mail">E-mail du modérateur</label><input id="mail" type="email" autocomplete="username" required>
+  <label for="mail">E-mail de modération</label><input id="mail" type="email" autocomplete="username" required>
   <label for="mdp">Mot de passe</label><input id="mdp" type="password" autocomplete="current-password" required>
   <p><button class="p">Se connecter</button></p>
 </form>
@@ -77,7 +77,7 @@ const plan = l => el("a", { href: `https://www.openstreetmap.org/?mlat=${l.latit
 const maj = (table, id, corps) => appel(`/rest/v1/${table}?id=eq.${id}`, "PATCH", corps);
 function section(titre, cartes, vide) { return el("section", {}, el("h2", { textContent: titre }), ...(cartes.length ? cartes : [el("p", { textContent: vide })])); }
 async function afficher() {
-  if (!await (await appel("/rest/v1/rpc/est_moderateur", "POST", {})).json()) { sortir(); throw new Error("Ce compte n'est pas modérateur : relancez mise-a-jour-2.sql avec le bon e-mail."); }
+  if (!await (await appel("/rest/v1/rpc/est_moderateur", "POST", {})).json()) { sortir(); throw new Error("Ce compte n'a pas accès à la modération : relancez mise-a-jour-2.sql avec le bon e-mail."); }
   const [lieux, photos, sig] = await Promise.all([
     lire("lieux?statut=eq.en_attente&order=cree_le&limit=100"),
     lire("photos?select=*,lieux(nom,type,latitude,longitude)&statut=eq.en_attente&order=cree_le&limit=30"),

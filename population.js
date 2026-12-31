@@ -1,4 +1,4 @@
-// Habitants par commune au 1er janvier 2025. Source : Insee, populations de référence 2025
+// Habitant·es par commune au 1er janvier 2025. Source : Insee, populations de référence 2025
 // (https://www.insee.fr/fr/statistiques/9199059). À mettre à jour chaque année.
 window.POPULATION = {
   annee: 2025,

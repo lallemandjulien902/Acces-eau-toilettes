@@ -16,11 +16,11 @@ window.PAGES = [
     texte: `
 Sillages est une association loi 1901 de La Réunion, engagée pour la justice sociale et environnementale et un développement soutenable.
 
-Elle accompagne des projets concrets au plus près des habitants, et produit des études et des outils utiles au territoire, notamment sur l'accès à l'eau et à l'hygiène.
+Elle accompagne des projets concrets au plus près des habitant·es, et produit des études et des outils utiles au territoire, notamment sur l'accès à l'eau et à l'hygiène.
 
 ## Pourquoi Dolo ?
 
-Trouver des toilettes, une douche ou un point d'eau en état de marche ne devrait pas être un parcours du combattant. Avec Dolo, chaque signalement aide les autres usagers et alimente une base de données pour toute l'île.
+Trouver des toilettes, une douche ou un point d'eau en état de marche devrait être simple. Avec Dolo, chaque signalement aide les autres usager·ères et alimente une base de données pour toute l'île.
 
 {blog}
 
@@ -56,7 +56,7 @@ Trouver des toilettes, une douche ou un point d'eau en état de marche ne devrai
 - **Liste incomplète.** Les lieux viennent d'OpenStreetMap et des signalements du public. Un lieu absent de la carte peut exister, et un lieu affiché peut avoir disparu.
 - **État à vérifier.** Dolo montre le dernier signalement reçu, avec sa date. La situation a pu changer depuis. Un rond gris veut dire que personne n'a encore signalé l'état.
 - **Eau non garantie potable.** Fiez-vous toujours à l'affichage sur place. En randonnée, partez avec assez d'eau.
-- **Accès non garanti.** Un lieu peut être fermé, payant ou réservé à certains usagers. Les horaires sont rarement connus.
+- **Accès non garanti.** Un lieu peut être fermé, payant ou réservé à certain·es usager·ères. Les horaires sont rarement connus.
 - **Accessibilité peu renseignée.** Le filtre PMR n'affiche que les lieux indiqués comme accessibles. D'autres peuvent l'être sans que ce soit précisé.
 - **Noms et positions approximatifs.** Beaucoup de noms sont calculés d'après la rue ou le lieu public le plus proche.
 - **Chiffres du tableau de bord.** Ils comptent les lieux recensés dans Dolo, pas tous ceux qui existent. Un chiffre bas peut venir d'un recensement incomplet.
@@ -111,7 +111,7 @@ Dolo est une application de {association}, association loi 1901, La Réunion.
 
 Contact : {contact}
 
-L'adresse du siège, le numéro d'enregistrement et le nom du responsable de la publication seront ajoutés prochainement.
+L'adresse du siège, le numéro d'enregistrement et le nom de la personne responsable de la publication seront ajoutés prochainement.
 
 ## Hébergement
 
@@ -121,7 +121,7 @@ Base de données et photos : Supabase (https://supabase.com)
 
 ## Sources
 
-Carte et lieux d'origine : © contributeurs OpenStreetMap, licence ODbL (https://www.openstreetmap.org/copyright)
+Carte et lieux d'origine : © contributeur·ices OpenStreetMap, licence ODbL (https://www.openstreetmap.org/copyright)
 
 Recherche d'adresse et limites des communes : IGN
 
