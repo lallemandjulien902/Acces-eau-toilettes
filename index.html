@@ -48,8 +48,8 @@ svg{display:block;width:24px;height:24px}
 #proche{position:absolute;top:8px;right:8px;z-index:450;display:flex;align-items:center;gap:5px;min-height:40px;padding:4px 12px 4px 9px;border:0;border-radius:20px;background:#fff;color:var(--marque);font-size:.84rem;font-weight:600;white-space:nowrap;box-shadow:0 1px 6px #0006}
 #proche svg{width:19px;height:19px}
 #proche.cherche{animation:attente .8s infinite alternate}@keyframes attente{to{opacity:.65}}
-#aide{position:absolute;left:8px;bottom:80px;z-index:450;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:var(--marque);font-size:1.25rem;font-weight:700;box-shadow:0 1px 6px #0006}
-#legende{position:absolute;left:8px;bottom:132px;z-index:460;width:min(290px,calc(100% - 16px));background:#fff;border-radius:14px;padding:14px;box-shadow:0 3px 16px #0005;display:grid;grid-template-columns:1fr 1fr;gap:9px 10px;font-size:.9rem}
+#aide{position:absolute;left:8px;bottom:60px;z-index:450;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:var(--marque);font-size:1.25rem;font-weight:700;box-shadow:0 1px 6px #0006}
+#legende{position:absolute;left:8px;bottom:112px;z-index:460;width:min(290px,calc(100% - 16px));background:#fff;border-radius:14px;padding:14px;box-shadow:0 3px 16px #0005;display:grid;grid-template-columns:1fr 1fr;gap:9px 10px;font-size:.9rem}
 #legende strong,#legende p,#legende button{grid-column:1/-1}#legende p{margin:2px 0;color:var(--doux);line-height:1.35}
 #legende span{display:flex;align-items:center;gap:8px}#legende .pin{width:20px;height:20px;flex:none}
 #legende .b{min-height:42px;padding:4px}
@@ -68,8 +68,8 @@ svg{display:block;width:24px;height:24px}
 .proche{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--trait);padding:10px 0}
 .proche .nom{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border:0;background:none;padding:4px 0;text-align:left}
 .proche .nom>span:first-child{flex:none}.proche small{display:block;color:var(--doux)}.proche .b{flex:none;min-height:46px}
-#logo{position:absolute;left:8px;bottom:8px;z-index:450;background:#ffffffd9;border-radius:10px;padding:5px 6px}
-#logo img{display:block;width:50px;height:auto}
+#logo{position:absolute;left:8px;bottom:8px;z-index:450;width:44px;height:44px;display:grid;place-items:center;background:#fff;border-radius:50%;box-shadow:0 1px 6px #0006}
+#logo img{display:block;width:32px;height:auto}
 .placement #logo{display:none}
 #liste details{border-bottom:1px solid var(--trait)}
 #liste summary{display:flex;align-items:center;gap:10px;min-height:56px;font-weight:600;cursor:pointer;list-style:none}
@@ -193,7 +193,7 @@ h1 small{display:block;font-size:.8rem;font-weight:500;line-height:1.2}
 @media(max-height:500px){
   header{padding-top:4px;padding-bottom:4px}h1{display:flex;align-items:center;justify-content:center;gap:10px;font-size:1.2rem}h1 svg{width:20px;height:26px;margin:0}
   nav{padding-top:3px;padding-bottom:3px}nav>*{min-height:44px;flex-direction:row;gap:8px}
-  #filtres{padding-top:4px;padding-bottom:4px}#aide{left:80px;bottom:10px}#legende{bottom:60px;max-height:calc(100% - 66px);overflow:auto}
+  #filtres{padding-top:4px;padding-bottom:4px}#aide{left:60px;bottom:8px}#legende{bottom:60px;max-height:calc(100% - 66px);overflow:auto}
 }
 </style>
 </head>
