@@ -44,8 +44,8 @@ Trouver des toilettes, une douche ou un point d'eau en état de marche devrait �
 ## Signaler l'état d'un lieu
 
 - Touchez le lieu, puis « Signaler l'état ».
-- Si tout fonctionne, choisissez « Ça fonctionne » puis « Envoyer ». En cas de problème, quelques questions s'affichent.
-- Vous pouvez ajouter une photo.
+- Répondez aux questions, qui s'affichent une par une (5 au maximum). Vous pouvez passer celles dont vous ne connaissez pas la réponse.
+- À la fin, ajoutez une photo ou un commentaire si vous le souhaitez, puis touchez « Envoyer ».
 - Votre signalement est visible tout de suite. Les photos le sont après vérification.
 
 ## Corriger une erreur

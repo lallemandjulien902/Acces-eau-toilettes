@@ -12,7 +12,7 @@ const ICONES = {
   point_eau: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z"/></svg>'
 };
 const $ = s => document.querySelector(s);
-const TYPES_QUESTION = ["boutons", "liste", "cases", "texte"];
+const TYPES_QUESTION = ["choix", "boutons", "liste", "cases", "texte"];
 let erreurFormulaire = Array.isArray(window.FORMULAIRES) ? "" : "Erreur dans formulaires.js : vérifiez les guillemets, accolades et virgules.";
 const QUESTIONS = (Array.isArray(window.FORMULAIRES) ? window.FORMULAIRES : []).filter((q, i, t) => {
   const ok = q && /^[a-z0-9_]+$/.test(q.id || "") && q.question && TYPES_QUESTION.includes(q.type) && Array.isArray(q.lieux) &&
@@ -20,6 +20,14 @@ const QUESTIONS = (Array.isArray(window.FORMULAIRES) ? window.FORMULAIRES : []).
   if (!ok) erreurFormulaire = `Erreur dans formulaires.js : question n° ${i + 1} (${q?.id || "sans id"}) ignorée.`;
   return ok;
 });
+const MAX_QUESTIONS = 5; // état compris
+// "🤮 Sale" -> { emoji: "🤮", texte: "Sale" }. Seul le texte est enregistré.
+function lireOption(o) {
+  const i = o.indexOf(" ");
+  return i > 0 && !/[\p{L}\p{N}]/u.test(o.slice(0, i)) || i > 0 && /\p{Emoji_Presentation}|\uFE0F/u.test(o.slice(0, i))
+    ? { emoji: o.slice(0, i), texte: o.slice(i + 1).trim() } : { emoji: "", texte: o };
+}
+const avecEmoji = (q, v) => { const o = (q.options || []).map(lireOption).find(x => x.texte === v); return o?.emoji ? `${o.emoji} ${v}` : v; };
 const questionsDe = l => QUESTIONS.filter(q => q.lieux.includes(l.type));
 
 let lieux = [], etats = {}, filtre = "tous", pmr = false, moi = null, marqueurMoi = null;
@@ -304,7 +312,7 @@ function ouvrir(l) {
   const e = etats[l.id], faits = [];
   for (const q of questionsDe(l)) {
     const v = e?.reponses?.[q.id];
-    if (v && q.type !== "texte") faits.push(`${q.titre || q.question} : ${Array.isArray(v) ? v.join(", ") : v}`);
+    if (v && q.type !== "texte") faits.push(`${q.titre || q.question} : ${[].concat(v).map(x => avecEmoji(q, x)).join(", ")}`);
   }
   const zonePhotos = el("div", { className: "photos" });
   const p = estPmr(l), acces = [p === true ? "Accessible PMR" : p === false ? "Non accessible PMR" : "Accès PMR non renseigné",
@@ -397,17 +405,6 @@ function formulaireErreur(l) {
   };
   montrer(f);
 }
-function champ(q) {
-  const nom = "q_" + q.id, titre = q.question + (q.obligatoire ? " (obligatoire)" : "");
-  if (q.type === "boutons") return choix(titre, nom,
-    [...q.options.map(o => [o, o]), ...(!q.obligatoire && q.options.length < 3 ? [["", "Je ne sais pas"]] : [])], q.obligatoire);
-  if (q.type === "cases") return el("fieldset", { className: "cases" }, el("legend", {}, titre),
-    ...q.options.map(o => el("label", {}, el("input", { type: "checkbox", name: nom, value: o }), o)));
-  return el("fieldset", {}, el("label", { className: "lab", htmlFor: nom }, titre),
-    q.type === "liste"
-      ? el("select", { id: nom, name: nom, required: !!q.obligatoire }, el("option", { value: "" }, "Choisir…"), ...q.options.map(o => el("option", { value: o }, o)))
-      : el("textarea", { id: nom, name: nom, maxLength: 300, required: !!q.obligatoire }));
-}
 function choix(titre, nom, options, requis) {
   return el("fieldset", {}, el("legend", {}, titre), el("div", { className: "choix" },
     ...options.map(([v, t]) => el("label", {}, el("input", { type: "radio", name: nom, value: v, required: !!requis }), el("span", {}, t)))));
@@ -433,45 +430,75 @@ async function soumettre(form, table, corps, lieuId, merci) {
     b.disabled = false; b.textContent = "Envoyer";
   }
 }
+/* Signalement : une question par écran */
+const CHOIX_ETAT = [["ok", "Ça fonctionne"], ["probleme", "Il y a un problème"], ["hors_service", "Fermé ou hors service"]];
 function formulaire(l) {
-  // L'état d'abord. S'il fonctionne, on peut envoyer tout de suite ; sinon les questions utiles s'affichent.
-  const champs = questionsDe(l).map(q => { const c = champ(q); c.etats = q.si; return c; });
-  const envoyerB = el("button", { type: "submit", className: "b p", style: "width:100%" }, "Envoyer");
-  const plus = el("details", { className: "plus" }, el("summary", {}, "Ajouter des détails ou une photo"), ...champs, champPhotos(),
-    el("label", { className: "lab", htmlFor: "com" }, "Commentaire (facultatif)"),
-    el("textarea", { id: "com", name: "commentaire", maxLength: 500 }),
-    el("p", { className: "doux" }, "Le commentaire est lu par l'association, non publié. N'indiquez aucun nom ni donnée personnelle."));
-  const suite = el("div", { hidden: true }, plus, envoyerB);
-  const f = el("form", {},
-    el("h2", {}, "Dans quel état est ce lieu ?"), el("p", { className: "doux" }, nomDe(l)),
-    el("fieldset", { className: "etats" }, el("legend", { className: "cache" }, "État général"),
-      ...[["ok", "Ça fonctionne"], ["probleme", "Il y a un problème"], ["hors_service", "Fermé ou hors service"]].map(([v, t]) =>
-        el("label", { className: v }, el("input", { type: "radio", name: "etat", value: v, required: true }), el("span", {}, el("i", { className: "pin " + v, ariaHidden: "true" }), t)))),
-    suite);
-  f.onchange = e => {
-    if (e.target.name !== "etat") return;
-    const v = e.target.value;
-    suite.hidden = false; plus.open = v !== "ok";
-    champs.forEach(c => c.hidden = c.disabled = !!c.etats && !c.etats.includes(v));
-  };
-  f.addEventListener("invalid", () => plus.open = true, true); // question obligatoire cachée : on l'ouvre
-  f.onsubmit = async ev => {
-    ev.preventDefault();
-    const d = new FormData(f), reponses = {}, prive = {};
-    for (const q of questionsDe(l)) {
-      const v = d.getAll("q_" + q.id).map(x => x.trim()).filter(Boolean);
-      if (v.length) (q.type === "texte" ? prive : reponses)[q.id] = q.type === "cases" ? v : v[0];
+  let etat = null, n = 0; // n : 0 = état, puis les questions, puis l'envoi
+  const reponses = {}, prive = {};
+  const suite = () => questionsDe(l).filter(q => !q.si || q.si.includes(etat)).slice(0, MAX_QUESTIONS - 1);
+  const aller = i => { n = i; afficher(); };
+  const carteChoix = (contenu, active, action) => el("button", { type: "button", className: "carte" + (active ? " active" : ""), ariaPressed: String(!!active), onclick: action }, ...contenu);
+  const emoji = t => t && el("span", { className: "emoji", ariaHidden: "true" }, t);
+
+  function afficher() {
+    const qs = etat ? suite() : [], total = etat ? qs.length + 1 : MAX_QUESTIONS, fin = n > qs.length;
+    const titre = el("h2", { tabIndex: -1 }, n === 0 ? "Dans quel état est ce lieu ?" : fin ? "C'est presque fini !" : qs[n - 1].question);
+    const haut = [
+      el("div", { className: "etapes" }, n > 0 && el("button", { type: "button", className: "retour", onclick: () => aller(n - 1) }, "‹ Retour"),
+        el("span", {}, fin ? "Dernière étape" : etat ? `${n + 1} sur ${total}` : "")),
+      el("div", { className: "barre", ariaHidden: "true" }, el("i", { style: `width:${fin ? 100 : n / (etat ? total : MAX_QUESTIONS) * 100}%` })),
+      titre, el("p", { className: "doux" }, nomDe(l))];
+    montrer(...haut, ...(n === 0 ? pageEtat() : fin ? pageEnvoi() : pageQuestion(qs[n - 1])));
+    titre.focus({ preventScroll: true });
+  }
+  const pageEtat = () => CHOIX_ETAT.map(([v, t]) => carteChoix([el("i", { className: "pin " + v, ariaHidden: "true" }), t], etat === v, () => {
+    etat = v;
+    const gardees = suite().map(q => q.id); // les réponses d'un autre état ne sont pas envoyées
+    for (const o of [reponses, prive]) for (const id of Object.keys(o)) if (!gardees.includes(id)) delete o[id];
+    aller(1);
+  }));
+  function pageQuestion(q) {
+    const passer = el("button", { type: "button", className: "passer", onclick: () => { delete reponses[q.id]; delete prive[q.id]; aller(n + 1); } }, "Je ne sais pas, passer");
+    if (q.type === "texte") {
+      const t = el("textarea", { maxLength: 300, value: prive[q.id] || "", ariaLabel: q.question });
+      return [t, el("p", { className: "doux" }, "Lu par l'association, non publié."),
+        el("button", { type: "button", className: "b p large", onclick: () => { const v = t.value.trim(); if (v) prive[q.id] = v; else delete prive[q.id]; aller(n + 1); } }, "Suivant"), passer];
     }
-    const r = await soumettre(f, "signalements",
-      { lieu_id: l.id, etat: d.get("etat"), reponses, prive, commentaire: d.get("commentaire").trim() || null },
-      l.id, "Merci, votre signalement est en ligne.");
-    if (r) {
-      etats[l.id] = { lieu_id: l.id, etat: d.get("etat"), reponses, cree_le: new Date().toISOString() };
-      ecrireLocal(DEMO ? "demo_etats" : "cache", DEMO ? etats : { lieux, etats });
-      dessiner();
-    }
-  };
-  montrer(f);
+    const options = q.options.map(lireOption);
+    if (q.type !== "cases") return [...options.map(o => carteChoix([emoji(o.emoji), o.texte], reponses[q.id] === o.texte, () => { reponses[q.id] = o.texte; aller(n + 1); })), passer];
+    const choisies = new Set(reponses[q.id] || []), seule = t => /^(Rien|Aucun)/.test(t);
+    const suivant = el("button", { type: "button", className: "b p large", onclick: () => { reponses[q.id] = [...choisies]; aller(n + 1); } }, "Suivant");
+    const cartes = options.map(o => carteChoix([emoji(o.emoji), o.texte], false, () => {
+      if (choisies.has(o.texte)) choisies.delete(o.texte);
+      else { for (const t of [...choisies]) if (seule(t) || seule(o.texte)) choisies.delete(t); choisies.add(o.texte); }
+      maj();
+    }));
+    const maj = () => {
+      cartes.forEach((c, i) => { const a = choisies.has(options[i].texte); c.classList.toggle("active", a); c.setAttribute("aria-pressed", a); });
+      suivant.disabled = !choisies.size;
+    };
+    maj();
+    return [el("p", { className: "doux" }, "Plusieurs réponses possibles."), ...cartes, suivant, passer];
+  }
+  function pageEnvoi() {
+    const f = el("form", {}, champPhotos(),
+      el("label", { className: "lab", htmlFor: "com" }, "Commentaire (facultatif)"),
+      el("textarea", { id: "com", name: "commentaire", maxLength: 500 }),
+      el("p", { className: "doux" }, "Lu par l'association, non publié. N'indiquez aucun nom ni donnée personnelle."),
+      el("button", { type: "submit", className: "b p large" }, "Envoyer"));
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      const r = await soumettre(f, "signalements",
+        { lieu_id: l.id, etat, reponses, prive, commentaire: f.commentaire.value.trim() || null }, l.id, "Merci, votre signalement est en ligne.");
+      if (r) {
+        etats[l.id] = { lieu_id: l.id, etat, reponses, cree_le: new Date().toISOString() };
+        ecrireLocal(DEMO ? "demo_etats" : "cache", DEMO ? etats : { lieux, etats });
+        dessiner();
+      }
+    };
+    return [f];
+  }
+  afficher();
 }
 function formulaireLieu(p) {
   const f = el("form", {},
