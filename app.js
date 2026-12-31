@@ -571,7 +571,7 @@ function resumeBord() {
   return [
     el("p", { className: "chiffre" }, el("strong", {}, nombre(total(dernier))), " équipements recensés à La Réunion"),
     el("div", { className: "tuiles" }, ...PAR_TYPE.map(([nom], i) => el("div", {}, el("strong", {}, nombre(total(i))), el("span", {}, nom), el("small", {}, unPour(total(i)))))),
-    classe.length > 0 && el("h2", {}, "Communes à explorer en priorité"),
+    classe.length > 0 && el("h2", {}, "L'équipement des communes"),
     classe.length > 0 && el("p", { className: "doux" }, `Communes avec le moins d'équipements recensés pour 10 000 habitants. Moyenne de l'île : ${taux(moyenne)}.`),
     el("ol", { className: "rangs" }, ...classe.slice(0, 6).map(rang)),
     el("p", { className: "doux" }, "Un chiffre bas peut aussi vouloir dire que les lieux n'ont pas encore été recensés."),
