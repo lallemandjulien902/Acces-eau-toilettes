@@ -47,6 +47,8 @@ function anciennete(d) {
   return j < 1 ? "aujourd'hui" : j === 1 ? "hier" : j < 60 ? `il y a ${j} jours` : `il y a ${Math.floor(j / 30)} mois`;
 }
 function nomDe(l) { return l.nom || TYPES[l.type]; }
+// Type à préciser seulement si le nom ne commence pas déjà par lui
+const typeUtile = l => l.nom && !l.nom.startsWith(TYPES[l.type]) && TYPES[l.type];
 function distance(l) {
   const c = moi || carte.getCenter();
   return L.latLng(c).distanceTo([l.latitude, l.longitude]);
@@ -226,7 +228,7 @@ function ligne({ l, d }) {
   const e = etats[l.id], icone = el("span", { ariaHidden: "true" });
   icone.innerHTML = pin(l); // uniquement du balisage interne, aucun texte du public
   const loin = moi && `à ${d < 1000 ? Math.round(d / 10) * 10 + " m" : (d / 1000).toFixed(1).replace(".", ",") + " km"} de vous`;
-  const detail = [l.nom && TYPES[l.type], loin].filter(Boolean).join(", ");
+  const detail = [typeUtile(l), loin].filter(Boolean).join(", ");
   return el("button", { onclick: () => ouvrir(l) }, icone, el("span", {}, nomDe(l), detail && el("small", {}, detail),
     el("small", {}, e ? `${ETATS[e.etat]}, ${anciennete(e.cree_le)}` : "Aucun signalement")));
 }
@@ -272,7 +274,7 @@ function ouvrir(l) {
   const acces = [l.acces_pmr === true && "Accessible PMR", l.acces_pmr === false && "Non accessible PMR",
     l.payant === true && "Payant", l.horaires && "Horaires : " + l.horaires].filter(Boolean).join(". ");
   montrer(
-    el("h2", {}, nomDe(l)), el("p", { className: "doux" }, [l.nom && TYPES[l.type], communeDe(l), acces].filter(Boolean).join(". ")),
+    el("h2", {}, nomDe(l)), el("p", { className: "doux" }, [typeUtile(l), communeDe(l), acces].filter(Boolean).join(". ")),
     l.precisions && el("p", { className: "doux" }, l.precisions),
     el("p", { className: "etat " + (e?.etat || "") }, e ? ETATS[e.etat] : "Aucun signalement pour l'instant"),
     e && el("p", { className: "doux" }, "Signalé " + anciennete(e.cree_le)),
@@ -425,7 +427,7 @@ async function rechercher() {
   if (q.length < 3) { $("#resultats").hidden = true; return; }
   const mots = simple(q).split(/\s+/);
   const nosLieux = lieux.filter(l => l.nom && mots.every(m => simple(l.nom).includes(m))).slice(0, 4)
-    .map(l => resultat(l.nom, TYPES[l.type] + " de l'application", () => { carte.setView([l.latitude, l.longitude], 18); ouvrir(l); }));
+    .map(l => resultat(l.nom, `Dans Dolo, ${communeDe(l)}`, () => { carte.setView([l.latitude, l.longitude], 18); ouvrir(l); }));
   const montrerResultats = (...n) => { $("#resultats").replaceChildren(...nosLieux, ...n); $("#resultats").hidden = false; };
   montrerResultats(el("li", {}, el("p", {}, "Recherche…")));
   const c = requete = new AbortController();
