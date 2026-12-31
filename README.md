@@ -44,15 +44,29 @@ Vérifiez dans **Table Editor** que vos envois sont bien arrivés.
 ## Étape 6. Ouvrir au public
 Testez d'abord sur une commune, avec quelques bénévoles, puis faites des QR codes vers l'adresse.
 
-## Gestion courante (dans Table Editor)
-- **Valider un lieu proposé** : table `lieux`, colonne `statut`, remplacez `en_attente` par `publie` (ou `refuse`).
-- **Lire les commentaires** : table `signalements`, colonne `commentaire`. Ils ne sont jamais publics.
-- **Masquer un signalement abusif** : colonne `masque`, mettez `true`.
-- **Sauvegarder** : exportez régulièrement les deux tables en CSV.
+## Installer la mise à jour 2 (photos, modération, questions modifiables)
+1. Supabase > **Authentication > Users > Add user > Create new user** : e-mail `contact.sillages@gmail.com`, un mot de passe solide, case **Auto Confirm User** cochée.
+2. Supabase > **SQL Editor** : collez tout `mise-a-jour-2.sql`, puis **Run**. Le résultat doit être **1**. S'il est 0, l'utilisateur n'existe pas avec cet e-mail : créez-le et relancez.
+3. GitHub > **Add file > Upload files** : déposez tous les fichiers, puis **Commit changes**. Ils remplacent les anciens.
+4. Attendez une dizaine de minutes, puis fermez et rouvrez l'application.
+
+## Modifier les questions
+1. Sur GitHub, ouvrez `formulaires.js`, puis le **crayon**.
+2. Modifiez, ajoutez ou supprimez un bloc `{ ... },` en suivant les explications en haut du fichier.
+3. **Commit changes**. Rien à changer dans Supabase.
+
+Si un bandeau « Erreur dans formulaires.js » apparaît dans l'application, il manque souvent une virgule ou un guillemet.
+Pour revenir en arrière : dans `formulaires.js`, **History**, ouvrez la version précédente et recopiez son contenu.
+
+## Modérer
+Page `moderation.html` de l'application : photos à vérifier, lieux proposés, commentaires, masquage des abus.
+
+## Sauvegarder
+Dans Supabase, exportez régulièrement les tables `lieux` et `signalements` en CSV.
 
 ## À savoir
 - Un projet Supabase gratuit est mis en veille après environ une semaine presque sans activité. On le relance depuis le tableau de bord.
 - Le fond de carte d'OpenStreetMap est gratuit pour un usage modéré, sans garantie de service. Si l'usage devient important, changez de fournisseur de carte.
 - Les lieux importés sont sous licence ODbL : gardez la mention « © contributeurs OpenStreetMap » et partagez la base dérivée sous la même licence.
 - RGPD et mentions légales : complétez le texte « À propos » (dans `app.js`) avec l'adresse de l'association, le responsable de publication, l'hébergeur et la durée de conservation. Ajoutez le traitement au registre de l'association.
-- Les photos ne sont pas incluses dans cette version, car elles demandent une modération avant publication.
+- Photos : 1 Go gratuit, soit plusieurs milliers d'images réduites. Refusez celles où l'on reconnaît une personne.

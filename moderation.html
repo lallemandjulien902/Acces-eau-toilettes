@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Modération, Sillages</title>
+<link rel="icon" href="icon-192.png">
+<style>
+body{font:16px/1.45 system-ui,sans-serif;margin:0;color:#23302e;background:#f6faf9}
+header{background:#a5d3cb;padding:12px 16px;display:flex;align-items:center;gap:12px}
+header img{width:44px}h1{font-size:1.1rem;margin:0;flex:1}
+main{max-width:640px;margin:auto;padding:16px}
+h2{font-size:1.1rem;margin:26px 0 8px}
+article{background:#fff;border:1px solid #b9d6d0;border-radius:12px;padding:14px;margin:10px 0}
+article p{margin:0 0 8px;overflow-wrap:anywhere}article img{width:100%;max-height:380px;object-fit:contain;background:#e6f2ef;border-radius:8px;margin-bottom:10px}
+small{color:#4f615e}
+button{font:inherit;font-weight:600;min-height:46px;border-radius:10px;border:1px solid #2b3a38;background:#fff;color:#2b3a38;padding:6px 16px;cursor:pointer}
+button.p{background:#2b3a38;color:#fff}button:disabled{opacity:.5}
+.deux{display:flex;gap:8px}.deux button{flex:1}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input{font:inherit;width:100%;box-sizing:border-box;padding:12px;border:1px solid #82979d;border-radius:10px;margin-bottom:6px}
+#msg{color:#b3261e;font-weight:600}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><img src="logo-sillages.png" alt=""><h1>Modération</h1><button id="sortir" hidden>Quitter</button></header>
+<main>
+<p id="msg" role="status"></p>
+<form id="entree">
+  <label for="mail">E-mail du modérateur</label><input id="mail" type="email" autocomplete="username" required>
+  <label for="mdp">Mot de passe</label><input id="mdp" type="password" autocomplete="current-password" required>
+  <p><button class="p">Se connecter</button></p>
+</form>
+<div id="contenu" hidden></div>
+</main>
+<script src="config.js"></script>
+<script src="formulaires.js"></script>
+<script>
+"use strict";
+const URL_API = CONFIG.supabaseUrl.replace(/\/+$/, ""), CLE = CONFIG.supabaseCle, $ = s => document.querySelector(s);
+const TYPES = { toilettes: "Toilettes", douche: "Douche", point_eau: "Point d'eau" };
+const ETATS = { ok: "Fonctionne", probleme: "Problème", hors_service: "Fermé ou hors service" };
+let jeton = null;
+try { jeton = sessionStorage.getItem("jeton"); } catch {}
+function el(t, p, ...e) { const n = Object.assign(document.createElement(t), p); n.append(...e.filter(Boolean)); return n; }
+async function appel(chemin, methode = "GET", corps) {
+  const r = await fetch(URL_API + chemin, { method: methode, headers: { apikey: CLE, Authorization: "Bearer " + jeton, "Content-Type": "application/json" }, body: corps && JSON.stringify(corps) });
+  if (r.status === 401) { sortir(); throw new Error("Session expirée, reconnectez-vous."); }
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || "Erreur " + r.status);
+  return r;
+}
+const lire = async c => (await appel("/rest/v1/" + c)).json();
+function sortir() { jeton = null; try { sessionStorage.removeItem("jeton"); } catch {} $("#entree").hidden = false; $("#contenu").hidden = $("#sortir").hidden = true; $("#contenu").replaceChildren(); }
+$("#sortir").onclick = sortir;
+$("#entree").onsubmit = async ev => {
+  ev.preventDefault(); $("#msg").textContent = "";
+  try {
+    const r = await fetch(URL_API + "/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: CLE, "Content-Type": "application/json" }, body: JSON.stringify({ email: $("#mail").value.trim(), password: $("#mdp").value }) });
+    if (!r.ok) throw new Error("E-mail ou mot de passe incorrect.");
+    jeton = (await r.json()).access_token; $("#mdp").value = "";
+    try { sessionStorage.setItem("jeton", jeton); } catch {}
+    await afficher();
+  } catch (e) { $("#msg").textContent = e.message; }
+};
+// Une action réussie retire la carte ou change le bouton ; une erreur s'affiche en haut.
+function bouton(texte, action, principal) {
+  return el("button", { textContent: texte, className: principal ? "p" : "", onclick: async ev => {
+    const bs = [...ev.target.closest("article").querySelectorAll("button")];
+    bs.forEach(b => b.disabled = true); $("#msg").textContent = "";
+    try { await action(ev.target); } catch (e) { $("#msg").textContent = e.message; scrollTo(0, 0); }
+    bs.forEach(b => b.disabled = false);
+  } });
+}
+const date = d => new Date(d).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+const plan = l => el("a", { href: `https://www.openstreetmap.org/?mlat=${l.latitude}&mlon=${l.longitude}#map=19/${l.latitude}/${l.longitude}`, target: "_blank", rel: "noopener", textContent: "Voir sur la carte" });
+const maj = (table, id, corps) => appel(`/rest/v1/${table}?id=eq.${id}`, "PATCH", corps);
+function section(titre, cartes, vide) { return el("section", {}, el("h2", { textContent: titre }), ...(cartes.length ? cartes : [el("p", { textContent: vide })])); }
+async function afficher() {
+  if (!await (await appel("/rest/v1/rpc/est_moderateur", "POST", {})).json()) { sortir(); throw new Error("Ce compte n'est pas modérateur : relancez mise-a-jour-2.sql avec le bon e-mail."); }
+  const [lieux, photos, sig] = await Promise.all([
+    lire("lieux?statut=eq.en_attente&order=cree_le&limit=100"),
+    lire("photos?select=*,lieux(nom,type,latitude,longitude)&statut=eq.en_attente&order=cree_le&limit=30"),
+    lire("signalements?select=*,lieux(nom,type,latitude,longitude)&order=cree_le.desc&limit=50")]);
+  const nom = l => l.nom || TYPES[l.type];
+  const cPhotos = photos.map(p => {
+    const img = el("img", { alt: "Photo à vérifier" });
+    appel("/storage/v1/object/photos/" + p.chemin).then(r => r.blob()).then(b => img.src = URL.createObjectURL(b)).catch(() => img.replaceWith("Image introuvable."));
+    const a = el("article", {}, img, el("p", {}, el("b", { textContent: nom(p.lieux) }), el("br"), el("small", { textContent: date(p.cree_le) + ". " }), plan(p.lieux)),
+      el("div", { className: "deux" },
+        bouton("Publier", async () => { await maj("photos", p.id, { statut: "publie" }); a.remove(); }, true),
+        bouton("Refuser et supprimer", async () => { await maj("photos", p.id, { statut: "refuse" }); a.remove(); await appel("/storage/v1/object/photos/" + p.chemin, "DELETE"); })));
+    return a;
+  });
+  const cLieux = lieux.map(l => {
+    const a = el("article", {}, el("p", {}, el("b", { textContent: nom(l) }), el("br"), el("small", { textContent: `${TYPES[l.type]}, ${date(l.cree_le)}. ` }), plan(l)),
+      l.precisions && el("p", { textContent: l.precisions }),
+      el("div", { className: "deux" },
+        bouton("Publier", async () => { await maj("lieux", l.id, { statut: "publie" }); a.remove(); }, true),
+        bouton("Refuser", async () => { await maj("lieux", l.id, { statut: "refuse" }); a.remove(); })));
+    return a;
+  });
+  const titres = Object.fromEntries((window.FORMULAIRES || []).map(q => [q.id, q.titre || q.question]));
+  const cSig = sig.map(s => el("article", {},
+    el("p", {}, el("b", { textContent: nom(s.lieux) + " : " + ETATS[s.etat] }), el("br"), el("small", { textContent: date(s.cree_le) + ". " }), plan(s.lieux)),
+    el("p", { textContent: Object.entries({ ...s.reponses, ...s.prive }).map(([k, v]) => `${titres[k] || k} : ${[].concat(v).join(", ")}`).join(". ") }),
+    s.commentaire && el("p", { textContent: "Commentaire : " + s.commentaire }),
+    bouton(s.masque ? "Réafficher" : "Masquer", async b => { await maj("signalements", s.id, { masque: !s.masque }); s.masque = !s.masque; b.textContent = s.masque ? "Réafficher" : "Masquer"; })));
+  $("#contenu").replaceChildren(
+    section("Photos à vérifier", cPhotos, "Aucune photo en attente."),
+    section("Lieux proposés", cLieux, "Aucun lieu en attente."),
+    section("50 derniers signalements", cSig, "Aucun signalement."));
+  $("#entree").hidden = true; $("#contenu").hidden = $("#sortir").hidden = false;
+}
+if (jeton) afficher().catch(e => { $("#msg").textContent = e.message; });
+</script>
+</body>
+</html>

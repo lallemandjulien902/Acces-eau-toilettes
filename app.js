@@ -12,6 +12,15 @@ const ICONES = {
   point_eau: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z"/></svg>'
 };
 const $ = s => document.querySelector(s);
+const TYPES_QUESTION = ["boutons", "liste", "cases", "texte"];
+let erreurFormulaire = Array.isArray(window.FORMULAIRES) ? "" : "Erreur dans formulaires.js : vérifiez les guillemets, accolades et virgules.";
+const QUESTIONS = (Array.isArray(window.FORMULAIRES) ? window.FORMULAIRES : []).filter((q, i, t) => {
+  const ok = q && /^[a-z0-9_]+$/.test(q.id || "") && q.question && TYPES_QUESTION.includes(q.type) && Array.isArray(q.lieux) &&
+    (q.type === "texte" || (Array.isArray(q.options) && q.options.length)) && t.findIndex(x => x && x.id === q.id) === i;
+  if (!ok) erreurFormulaire = `Erreur dans formulaires.js : question n° ${i + 1} (${q?.id || "sans id"}) ignorée.`;
+  return ok;
+});
+const questionsDe = l => QUESTIONS.filter(q => q.lieux.includes(l.type));
 
 let lieux = [], etats = {}, filtre = "tous", pmr = false, moi = null, marqueurMoi = null;
 
@@ -30,7 +39,7 @@ function toast(t) {
   $("#toast").textContent = t; $("#toast").hidden = false;
   clearTimeout(minuterie); minuterie = setTimeout(() => $("#toast").hidden = true, 5000);
 }
-function info(t) { $("#info").textContent = t; $("#info").hidden = !t; }
+function info(t) { t = erreurFormulaire || t; $("#info").textContent = t; $("#info").hidden = !t; }
 function lireLocal(k, defaut) { try { return JSON.parse(localStorage.getItem(k)) ?? defaut; } catch { return defaut; } }
 function ecrireLocal(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 function anciennete(d) {
@@ -63,6 +72,59 @@ async function api(chemin, corps) {
   }
   return corps ? null : r.json();
 }
+/* ---------- photos ---------- */
+const stockage = (chemin, options) => fetch(`${URL_API}/storage/v1/object/photos/${chemin}`,
+  { ...options, headers: { apikey: CLE, Authorization: `Bearer ${CLE}`, ...options?.headers } });
+// Réduit l'image et retire ses données cachées (dont la position GPS) en la redessinant.
+async function reduire(fichier) {
+  const img = new Image(), url = URL.createObjectURL(fichier);
+  try {
+    img.src = url; await img.decode();
+    const e = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = el("canvas", { width: Math.round(img.naturalWidth * e), height: Math.round(img.naturalHeight * e) });
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    for (const q of [0.75, 0.5, 0.3]) {
+      const b = await new Promise(r => c.toBlob(r, "image/jpeg", q));
+      if (b && b.size < 1e6) return b;
+    }
+    throw new Error("photo trop lourde");
+  } finally { URL.revokeObjectURL(url); }
+}
+async function envoyerPhotos(lieuId, fichiers) {
+  let echecs = 0;
+  for (const f of fichiers) {
+    try {
+      const image = await reduire(f), chemin = uuid() + ".jpg";
+      const r = await stockage(chemin, { method: "POST", body: image, headers: { "Content-Type": "image/jpeg" } });
+      if (!r.ok) throw new Error(await r.text());
+      await api("photos", { lieu_id: lieuId, chemin });
+    } catch (e) { console.error(e); echecs++; }
+  }
+  return echecs;
+}
+function uuid() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
+  return [...b].map(x => x.toString(16).padStart(2, "0")).join("").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+}
+let imagesOuvertes = [];
+async function montrerPhotos(l, zone) {
+  if (DEMO) return;
+  try {
+    for (const p of await api(`photos?select=chemin&lieu_id=eq.${encodeURIComponent(l.id)}&statut=eq.publie&order=cree_le.desc&limit=6`)) {
+      const r = await stockage(p.chemin);
+      if (!r.ok || !zone.isConnected) continue;
+      const url = URL.createObjectURL(await r.blob()); imagesOuvertes.push(url);
+      zone.append(el("img", { src: url, alt: "Photo de " + nomDe(l) }));
+    }
+  } catch (e) { console.error(e); }
+}
+const champPhotos = () => el("div", {},
+  el("label", { className: "lab", htmlFor: "pho" }, "Photos (facultatif, 2 maximum)"),
+  el("input", { type: "file", id: "pho", name: "photos", accept: "image/*", multiple: true,
+    onchange: e => { if (e.target.files.length > 2) { e.target.value = ""; toast("Deux photos au maximum."); } } }),
+  el("p", { className: "doux" }, "Montrez le lieu, jamais des personnes. Les photos sont publiées après vérification par l'association."));
+
 async function toutLire(table, ordre) {
   const tout = [];
   for (;;) {
@@ -155,17 +217,18 @@ function montrer(...n) {
   if (!$("#fiche").open) $("#fiche").showModal();
   $("#fiche").scrollTop = 0;
 }
+$("#fiche").onclose = () => { imagesOuvertes.forEach(u => URL.revokeObjectURL(u)); imagesOuvertes = []; };
 const fermer = () => $("#fiche").close();
 $("#fiche .x").onclick = fermer;
 $("#fiche").onclick = e => { if (e.target === $("#fiche")) fermer(); };
 
 function ouvrir(l) {
   const e = etats[l.id], faits = [];
-  if (e) {
-    if (e.proprete) faits.push("Propreté : " + ["", "sale", "moyenne", "propre"][e.proprete]);
-    for (const [k, t] of [["eau", "Eau"], ["papier", "Papier"], ["savon", "Savon"], ["pmr", "Accès fauteuil utilisable"]])
-      if (typeof e[k] === "boolean") faits.push(`${t} : ${e[k] ? "oui" : "non"}`);
+  for (const q of questionsDe(l)) {
+    const v = e?.reponses?.[q.id];
+    if (v && q.type !== "texte") faits.push(`${q.titre || q.question} : ${Array.isArray(v) ? v.join(", ") : v}`);
   }
+  const zonePhotos = el("div", { className: "photos" });
   const acces = [l.acces_pmr === true && "Accessible PMR", l.acces_pmr === false && "Non accessible PMR",
     l.payant === true && "Payant", l.horaires && "Horaires : " + l.horaires].filter(Boolean).join(". ");
   montrer(
@@ -173,12 +236,25 @@ function ouvrir(l) {
     l.precisions && el("p", { className: "doux" }, l.precisions),
     el("p", { className: "etat " + (e?.etat || "") }, e ? ETATS[e.etat] : "Aucun signalement pour l'instant"),
     e && el("p", { className: "doux" }, "Signalé " + anciennete(e.cree_le)),
+    zonePhotos,
     faits.length > 0 && el("ul", { className: "faits" }, ...faits.map(f => el("li", {}, f))),
     l.type === "point_eau" && el("p", { className: "doux" }, "L'application ne garantit pas que l'eau est potable. Fiez-vous à l'affichage sur place."),
     el("div", { className: "deux" },
       el("a", { className: "b lien", target: "_blank", rel: "noopener", href: `https://www.google.com/maps/dir/?api=1&destination=${l.latitude},${l.longitude}` }, "Itinéraire"),
       el("button", { className: "b p", onclick: () => formulaire(l) }, "Signaler l'état"))
   );
+  montrerPhotos(l, zonePhotos);
+}
+function champ(q) {
+  const nom = "q_" + q.id, titre = q.question + (q.obligatoire ? " (obligatoire)" : "");
+  if (q.type === "boutons") return choix(titre, nom,
+    [...q.options.map(o => [o, o]), ...(!q.obligatoire && q.options.length < 3 ? [["", "Je ne sais pas"]] : [])], q.obligatoire);
+  if (q.type === "cases") return el("fieldset", { className: "cases" }, el("legend", {}, titre),
+    ...q.options.map(o => el("label", {}, el("input", { type: "checkbox", name: nom, value: o }), o)));
+  return el("fieldset", {}, el("label", { className: "lab", htmlFor: nom }, titre),
+    q.type === "liste"
+      ? el("select", { id: nom, name: nom, required: !!q.obligatoire }, el("option", { value: "" }, "Choisir…"), ...q.options.map(o => el("option", { value: o }, o)))
+      : el("textarea", { id: nom, name: nom, maxLength: 300, required: !!q.obligatoire }));
 }
 function choix(titre, nom, options, requis) {
   return el("fieldset", {}, el("legend", {}, titre), el("div", { className: "choix" },
@@ -187,13 +263,18 @@ function choix(titre, nom, options, requis) {
 const OUI_NON = [["true", "Oui"], ["false", "Non"], ["", "Je ne sais pas"]];
 const bool = v => v === "true" ? true : v === "false" ? false : null;
 
-async function soumettre(form, table, corps, merci) {
-  const b = form.querySelector("[type=submit]");
+async function soumettre(form, table, corps, lieuId, merci) {
+  const b = form.querySelector("[type=submit]"), fichiers = [...form.querySelector("[name=photos]").files];
   b.disabled = true; b.textContent = "Envoi…";
   try {
     const r = await envoyer(table, corps);
+    if (r === "envoye" && fichiers.length) {
+      b.textContent = "Envoi des photos…";
+      if (await envoyerPhotos(lieuId, fichiers)) merci += " En revanche, une photo n'a pas pu être envoyée.";
+    }
     fermer();
-    toast(r === "attente" ? "Pas de réseau : ce sera envoyé à la prochaine ouverture avec connexion." : r === "demo" ? "Démonstration : rien n'a été envoyé." : merci);
+    toast(r === "attente" ? "Pas de réseau : ce sera envoyé à la prochaine ouverture avec connexion" + (fichiers.length ? ", sans les photos." : ".")
+      : r === "demo" ? "Démonstration : rien n'a été envoyé." : merci);
     return r;
   } catch (e) {
     toast(/^Trop de/.test(e.message) ? e.message + ". Réessayez plus tard." : "L'envoi a été refusé. Réessayez plus tard.");
@@ -201,31 +282,27 @@ async function soumettre(form, table, corps, merci) {
   }
 }
 function formulaire(l) {
-  const wc = l.type === "toilettes";
   const f = el("form", {},
     el("h2", {}, "Signaler l'état"), el("p", { className: "doux" }, nomDe(l)),
-    choix("État général", "etat", [["ok", "Fonctionne"], ["probleme", "Problème"], ["hors_service", "Fermé ou hors service"]], true),
-    choix("Propreté", "proprete", [["3", "Propre"], ["2", "Moyen"], ["1", "Sale"]]),
-    choix("L'eau coule ?", "eau", OUI_NON),
-    wc && choix("Papier disponible ?", "papier", OUI_NON),
-    wc && choix("Savon disponible ?", "savon", OUI_NON),
-    choix("Utilisable en fauteuil roulant ?", "pmr", OUI_NON),
+    choix("État général (obligatoire)", "etat", [["ok", "Fonctionne"], ["probleme", "Problème"], ["hors_service", "Fermé ou hors service"]], true),
+    ...questionsDe(l).map(champ),
+    champPhotos(),
     el("label", { className: "lab", htmlFor: "com" }, "Commentaire (facultatif)"),
     el("textarea", { id: "com", name: "commentaire", maxLength: 500 }),
     el("p", { className: "doux" }, "Lu par l'association, non publié. N'indiquez aucun nom ni donnée personnelle."),
     el("button", { type: "submit", className: "b p", style: "width:100%" }, "Envoyer"));
   f.onsubmit = async ev => {
     ev.preventDefault();
-    const d = new FormData(f);
-    const corps = {
-      lieu_id: l.id, etat: d.get("etat"), proprete: d.get("proprete") ? +d.get("proprete") : null,
-      eau: bool(d.get("eau")), papier: bool(d.get("papier")), savon: bool(d.get("savon")), pmr: bool(d.get("pmr")),
-      commentaire: d.get("commentaire").trim() || null
-    };
-    const r = await soumettre(f, "signalements", corps, "Merci, votre signalement est en ligne.");
+    const d = new FormData(f), reponses = {}, prive = {};
+    for (const q of questionsDe(l)) {
+      const v = d.getAll("q_" + q.id).map(x => x.trim()).filter(Boolean);
+      if (v.length) (q.type === "texte" ? prive : reponses)[q.id] = q.type === "cases" ? v : v[0];
+    }
+    const r = await soumettre(f, "signalements",
+      { lieu_id: l.id, etat: d.get("etat"), reponses, prive, commentaire: d.get("commentaire").trim() || null },
+      l.id, "Merci, votre signalement est en ligne.");
     if (r) {
-      const { commentaire, ...visible } = corps;
-      etats[l.id] = { ...visible, cree_le: new Date().toISOString() };
+      etats[l.id] = { lieu_id: l.id, etat: d.get("etat"), reponses, cree_le: new Date().toISOString() };
       ecrireLocal(DEMO ? "demo_etats" : "cache", DEMO ? etats : { lieux, etats });
       dessiner();
     }
@@ -239,17 +316,19 @@ function formulaireLieu(p) {
     el("label", { className: "lab", htmlFor: "nom" }, "Nom ou repère"),
     el("input", { type: "text", id: "nom", name: "nom", required: true, maxLength: 120, placeholder: "Ex. : toilettes du parking de la plage" }),
     choix("Accessible en fauteuil roulant ?", "acces_pmr", OUI_NON),
+    champPhotos(),
     el("label", { className: "lab", htmlFor: "pre" }, "Précisions (facultatif)"),
     el("textarea", { id: "pre", name: "precisions", maxLength: 300 }),
     el("p", { className: "doux" }, "Le lieu apparaîtra sur la carte après vérification par l'association. N'indiquez aucune donnée personnelle."),
     el("button", { type: "submit", className: "b p", style: "width:100%" }, "Envoyer"));
+  const id = uuid();
   f.onsubmit = ev => {
     ev.preventDefault();
     const d = new FormData(f);
     soumettre(f, "lieux", {
-      type: d.get("type"), nom: d.get("nom").trim(), latitude: +p.lat.toFixed(6), longitude: +p.lng.toFixed(6),
+      id, type: d.get("type"), nom: d.get("nom").trim(), latitude: +p.lat.toFixed(6), longitude: +p.lng.toFixed(6),
       acces_pmr: bool(d.get("acces_pmr")), precisions: d.get("precisions").trim() || null
-    }, "Merci, le lieu sera publié après vérification.");
+    }, id, "Merci, le lieu sera publié après vérification.");
   };
   montrer(f);
 }
@@ -293,13 +372,20 @@ $("#apropos").onclick = () => montrer(
   el("h2", {}, "À propos"),
   el("p", {}, `Application participative proposée par ${C.association || "l'association"}. Contact : ${C.contact || "à compléter"}.`),
   el("p", {}, "Couleurs et formes : rond vert, fonctionne. Carré arrondi orange, problème. Carré rouge, fermé ou hors service. Rond gris, aucun signalement."),
-  el("h2", {}, "Installer l'application"),
+  C.blog && el("p", {}, el("a", { href: C.blog, target: "_blank", rel: "noopener" }, "Découvrir le blog de " + C.association)),
+  C.soutien && el("a", { className: "b p lien", href: C.soutien, target: "_blank", rel: "noopener" }, "Nous soutenir"),
+  el("h2", { style: "margin-top:20px" }, "Installer l'application"),
+  invite && el("button", { className: "b", onclick: () => { invite.prompt(); invite = null; } }, "Installer sur ce téléphone"),
   el("p", {}, "iPhone : dans Safari, touchez Partager puis « Sur l'écran d'accueil ». Android : dans Chrome, ouvrez le menu puis « Ajouter à l'écran d'accueil » ou « Installer »."),
   el("h2", {}, "Vos données"),
-  el("p", {}, "Aucun compte n'est demandé. Votre position sert à centrer la carte et n'est pas enregistrée. Seuls l'état du lieu, la date, votre commentaire ou l'emplacement du lieu proposé sont conservés. Les hébergeurs (site, base de données, fond de carte) reçoivent votre adresse IP pour des raisons techniques. Pour toute demande, écrivez au contact ci-dessus."),
+  el("p", {}, "Aucun compte n'est demandé. Votre position sert à centrer la carte et n'est pas enregistrée. Seuls l'état du lieu, la date, vos réponses, votre commentaire, vos photos et l'emplacement du lieu proposé sont conservés. Les données cachées des photos, dont la position GPS, sont supprimées avant l'envoi. Les hébergeurs (site, base de données, fond de carte) reçoivent votre adresse IP pour des raisons techniques. Pour toute demande, écrivez au contact ci-dessus."),
   el("p", { className: "doux" }, "Carte et lieux d'origine : © contributeurs OpenStreetMap, licence ODbL."));
 
 /* ---------- démarrage ---------- */
+let invite = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); invite = e; });
+for (const [id, lien] of [["logo", C.blog], ["blog", C.blog], ["don", C.soutien]])
+  if (lien) $("#" + id).href = lien; else if (id !== "logo") $("#" + id).hidden = true;
 charger().then(viderAttente);
 addEventListener("online", viderAttente);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(console.error);

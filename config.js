@@ -1,11 +1,10 @@
-// SEUL FICHIER À MODIFIER.
-// Tant que supabaseUrl et supabaseCle sont vides, l'application tourne en mode démonstration.
+// Réglages de l'application. Gardez les guillemets et les virgules.
 window.CONFIG = {
-  // Étape 3 du guide : à copier depuis votre projet Supabase
-  supabaseUrl: "https://scyboxssucatbnocefha.supabase.co",   // exemple : "https://abcdefgh.supabase.co"
-supabaseCle: "sb_publishable_EbLTqK3G_0qyDLv1vgEhZw_zqPs-BDV",   // clé PUBLIQUE uniquement : "sb_publishable_..." (jamais la clé "secret")
+  supabaseUrl: "https://scyboxssucatbnocefha.supabase.co",
+  supabaseCle: "sb_publishable_EbLTqK3G_0qyDLv1vgEhZw_zqPs-BDV", // clé PUBLIQUE uniquement, jamais la clé "secret"
 
-  // Affiché dans « À propos »
   association: "Sillages",
-  contact: "contact.sillages@gmail.com"
+  contact: "contact.sillages@gmail.com",
+  blog: "https://sillagesdotblog.wordpress.com/",
+  soutien: "https://www.helloasso.com/associations/sillages-reunion/formulaires/1"
 };

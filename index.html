@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Toilettes et points d'eau à La Réunion</title>
 <meta name="description" content="Trouver et signaler l'état des toilettes, douches et points d'eau à La Réunion.">
-<meta name="theme-color" content="#0b4f5c">
+<meta name="theme-color" content="#a5d3cb">
 <meta name="apple-mobile-web-app-title" content="Toilettes 974">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="leaflet.css">
 <link rel="stylesheet" href="MarkerCluster.css">
 <style>
-:root{--encre:#12303a;--doux:#526a72;--fond:#fff;--gris:#eef3f3;--trait:#c9d6d8;--marque:#0b4f5c;
+:root{--encre:#23302e;--doux:#4f615e;--fond:#fff;--gris:#e6f2ef;--trait:#b9d6d0;--marque:#2b3a38;--menthe:#a5d3cb;
 --ok:#1b7a43;--probleme:#a85a00;--hs:#b3261e;--inconnu:#5f7077}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -21,9 +21,13 @@ body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:v
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid #f2a900;outline-offset:2px}
-header{background:var(--marque);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
-h1{font-size:1.05rem;margin:0;line-height:1.25}
-header button{background:none;border:1px solid #ffffff80;color:#fff;border-radius:8px;min-height:40px;padding:4px 12px;white-space:nowrap}
+header{background:var(--menthe);color:var(--marque);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:1.05rem;margin:0;line-height:1.25;flex:1}
+header img{width:52px;height:52px;display:block}
+header button{background:none;border:1px solid var(--marque);color:var(--marque);border-radius:8px;min-height:40px;padding:4px 12px;white-space:nowrap}
+#liens{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--gris);padding:6px 14px}
+#liens a{color:var(--marque);display:flex;align-items:center;min-height:40px}
+#liens .don{background:var(--marque);color:#fff;text-decoration:none;font-weight:600;border-radius:20px;padding:0 16px}
 #info{background:#fff3d6;padding:8px 14px;font-size:.9rem}
 #filtres{display:flex;gap:8px;padding:8px 14px;overflow-x:auto;border-bottom:1px solid var(--trait)}
 #filtres button{border:1px solid var(--trait);background:#fff;border-radius:20px;min-height:40px;padding:4px 14px;white-space:nowrap}
@@ -51,7 +55,7 @@ nav button{flex:1;min-height:48px;padding:4px 6px}
 #placer p{margin:0 0 10px}
 .deux{display:flex;gap:8px}.deux>*{flex:1}
 dialog{border:0;border-radius:16px 16px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));width:100%;max-width:560px;max-height:88dvh;margin:auto auto 0;color:inherit;overflow:auto}
-dialog::backdrop{background:#0b2a3299}
+dialog::backdrop{background:#1c282699}
 dialog h2{margin:0 48px 4px 0;font-size:1.2rem}
 dialog .x{position:absolute;right:12px;top:12px;width:44px;height:44px;border:0;background:var(--gris);border-radius:50%;font-size:1.2rem}
 .doux{color:var(--doux);font-size:.92rem;margin:4px 0}
@@ -68,13 +72,18 @@ legend,.lab{font-weight:600;padding:0;margin-bottom:6px;display:block}
 .choix input:focus-visible+span{outline:3px solid #f2a900;outline-offset:2px}
 input[type=text],textarea{width:100%;border:1px solid #82979d;border-radius:10px;padding:11px}
 textarea{min-height:84px}
+select{width:100%;min-height:48px;border:1px solid #82979d;border-radius:10px;padding:10px;background:#fff}
+.cases label{display:flex;gap:10px;align-items:center;min-height:44px}.cases input{width:22px;height:22px;accent-color:var(--marque)}
+.photos{display:flex;gap:8px;overflow-x:auto;margin:10px 0}.photos img{height:170px;border-radius:10px;max-width:100%;object-fit:cover}
+input[type=file]{width:100%;border:1px dashed #82979d;border-radius:10px;padding:12px}
 .lien{display:grid;place-items:center;text-decoration:none}
 #toast{position:fixed;left:14px;right:14px;top:calc(70px + env(safe-area-inset-top));background:var(--encre);color:#fff;border-radius:10px;padding:12px 16px;z-index:2000;max-width:530px;margin:auto}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header><h1>Toilettes et points d'eau à La Réunion</h1><button id="apropos">À propos</button></header>
+<header><a id="logo" target="_blank" rel="noopener"><img src="logo-sillages.png" alt="Sillages, ouvrir le blog"></a><h1>Toilettes et points d'eau à La Réunion</h1><button id="apropos">À propos</button></header>
+<div id="liens"><a id="blog" target="_blank" rel="noopener">Blog de Sillages</a><a id="don" class="don" target="_blank" rel="noopener">Nous soutenir</a></div>
 <div id="info" role="status" hidden></div>
 <div id="filtres" role="group" aria-label="Filtrer les lieux">
   <button data-f="tous" aria-pressed="true">Tous</button>
@@ -100,6 +109,7 @@ textarea{min-height:84px}
 <dialog id="fiche"><button class="x" aria-label="Fermer">✕</button><div id="contenu"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="config.js"></script>
+<script src="formulaires.js"></script>
 <script src="leaflet.js"></script>
 <script src="leaflet.markercluster.js"></script>
 <script src="app.js"></script>
