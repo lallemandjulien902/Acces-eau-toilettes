@@ -33,7 +33,7 @@ Trouver des toilettes, une douche ou un point d'eau en état de marche ne devrai
 - Touchez la cible, en bas à droite de la carte, pour vous situer.
 - Touchez la loupe pour chercher une adresse, une plage ou un quartier.
 - Touchez un nombre sur la carte pour voir les lieux regroupés.
-- « Liste » classe les lieux par commune : touchez une commune pour l'ouvrir.
+- « Affichage », en bas à gauche, permet de passer de la carte à la liste par commune ou au tableau de bord.
 
 ## Comprendre les couleurs
 

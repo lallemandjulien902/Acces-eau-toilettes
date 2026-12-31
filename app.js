@@ -222,6 +222,7 @@ function dessiner() {
     L.marker([l.latitude, l.longitude], { alt: nomDe(l), title: nomDe(l), icon: L.divIcon({ className: "", iconSize: [36, 36], html: pin(l) }) })
       .on("click", () => ouvrir(l))));
   if (!$("#liste").hidden) dessinerListe();
+  if (!$("#bord").hidden) dessinerBord();
 }
 const ouvertes = new Set(); // communes dépliées
 function ligne({ l, d }) {
@@ -382,11 +383,21 @@ $("#filtres").onclick = e => {
   else { filtre = b.dataset.f === filtre ? "tous" : b.dataset.f; document.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", x.dataset.f === filtre)); }
   dessiner();
 };
-function basculer(liste) {
-  $("#liste").hidden = !liste; $("#vue span").textContent = liste ? "Carte" : "Liste"; $("#position").hidden = $("#logo").hidden = liste;
-  if (liste) dessinerListe(); else carte.invalidateSize();
+// Trois affichages : "carte", "liste" (par commune) et "bord" (tableau de bord)
+function changerVue(v) {
+  choixVue(false);
+  $("#liste").hidden = v !== "liste"; $("#bord").hidden = v !== "bord";
+  $("#position").hidden = $("#logo").hidden = v !== "carte";
+  $("#filtres").hidden = v === "bord";
+  document.querySelectorAll("[data-vue]").forEach(b => b.setAttribute("aria-pressed", b.dataset.vue === v));
+  if (v === "liste") dessinerListe(); else if (v === "bord") { dessinerBord(); $("#bord").scrollTop = 0; } else carte.invalidateSize();
 }
-$("#vue").onclick = () => { placer(false); basculer($("#liste").hidden); };
+const basculer = liste => changerVue(liste ? "liste" : "carte");
+function choixVue(ouvert) { $("#vues").hidden = !ouvert; $("#vue").setAttribute("aria-expanded", ouvert); }
+$("#vue").onclick = () => choixVue($("#vues").hidden);
+$("#vues").onclick = e => { const b = e.target.closest("[data-vue]"); if (b) { placer(false); changerVue(b.dataset.vue); } };
+document.addEventListener("pointerdown", e => { if (!e.target.closest("#vue, #vues")) choixVue(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") choixVue(false); });
 $("#position").onclick = () => {
   if (!navigator.geolocation) return toast("La géolocalisation n'est pas disponible sur cet appareil.");
   const b = $("#position"); b.classList.add("cherche");
@@ -530,16 +541,14 @@ function tableau(t) {
       el("tfoot", {}, el("tr", {}, el("th", { scope: "row" }, "La Réunion"), ...titres.map((_, i) => el("td", {}, String(somme(donnees.map(d => d.v[i]))))))))];
 }
 function voirCommune(nom) {
-  fermer(); placer(false);
   filtre = "tous"; pmr = false;
   document.querySelectorAll("#filtres button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === "tous"));
   ouvertes.clear(); ouvertes.add(nom); dessiner(); basculer(true);
   [...document.querySelectorAll("#liste details")].find(d => d.open)?.scrollIntoView();
 }
 const retourMenu = () => el("button", { className: "retour", onclick: () => { fermer(); ouvrirMenu(); } }, "‹ Menu");
-function ouvrirTableauDeBord() {
-  fermerMenu();
-  montrer(retourMenu(), el("h2", {}, "Tableau de bord"),
+function dessinerBord() {
+  $("#bord").replaceChildren(el("h2", {}, "Tableau de bord"),
     ...(lieux.length ? [
       el("p", { className: "chiffre" }, el("strong", {}, String(lieux.length)), " lieux recensés à La Réunion"),
       ...TABLEAUX.flatMap(tableau),
@@ -552,7 +561,6 @@ function ouvrirMenu() {
   $("#tiroir").replaceChildren(
     el("div", { className: "haut" }, el("img", { src: "logo-sillages.png", alt: "" }), el("span", {}, C.association || "Menu"),
       el("button", { className: "ic", ariaLabel: "Fermer le menu", onclick: fermerMenu }, "✕")),
-    el("button", { className: "e", onclick: ouvrirTableauDeBord }, "Tableau de bord"),
     ...(Array.isArray(window.PAGES) ? window.PAGES : []).map(p => el("button", { className: "e", onclick: () => {
       fermerMenu();
       montrer(retourMenu(), el("h2", {}, p.titre), ...miseEnPage(p.texte));

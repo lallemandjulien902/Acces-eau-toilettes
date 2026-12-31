@@ -67,6 +67,15 @@ main{flex:1;position:relative;min-height:0}
 #liste .pin{flex:none}
 nav{display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--trait);background:#fff}
 nav>*{flex:1;min-height:56px;padding:6px 4px;border:0;border-radius:12px;background:none;color:var(--marque);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.84rem;font-weight:600;text-decoration:none;text-align:center;line-height:1.15}
+nav{position:relative}
+#vues{position:absolute;left:10px;bottom:calc(100% + 8px);z-index:900;min-width:240px;display:block;padding:6px;background:#fff;border-radius:16px;box-shadow:0 4px 24px #0005}
+#vues button{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:8px 14px;border:0;border-radius:11px;background:none;color:var(--marque);font-size:1rem;font-weight:600;text-align:left}
+#vues button[aria-pressed=true]{background:var(--menthe)}
+#vue[aria-expanded=true]{background:var(--gris)}
+#bord{position:absolute;inset:0;overflow:auto;background:#fff;padding:0 16px 24px}
+#bord h2{margin:16px 0 0;font-size:1.25rem}#bord h3{margin:20px 0 4px;font-size:1.05rem}
+.court{display:none}
+@media(max-width:480px){.court{display:inline}.long{display:none}}
 nav .p{background:var(--marque);color:#fff;flex:1.3}
 #tiroir{margin:0;width:min(320px,86vw);max-width:none;height:100dvh;max-height:none;border-radius:0 18px 18px 0;padding:0 0 calc(16px + env(safe-area-inset-bottom))}
 #tiroir .haut{background:var(--menthe);padding:calc(16px + env(safe-area-inset-top)) 18px 16px;display:flex;align-items:center;gap:12px;font-weight:700}
@@ -82,7 +91,7 @@ nav .p{background:var(--marque);color:#fff;flex:1.3}
 .tableau td:last-child,.tableau tfoot *{font-weight:700}.tableau .zero{color:var(--doux);font-weight:400}
 .tableau button{border:0;background:none;padding:6px 0;text-align:inherit;font-weight:inherit;line-height:1.2}
 .tableau tbody button{text-decoration:underline;text-decoration-color:var(--trait);text-underline-offset:3px}
-.tableau thead th{position:sticky;top:-18px;background:#fff;border-bottom:2px solid var(--marque);font-size:.8rem;vertical-align:bottom}
+.tableau thead th{position:sticky;top:0;background:#fff;border-bottom:2px solid var(--marque);font-size:.8rem;vertical-align:bottom}
 .tableau thead button{font-weight:600}.tableau [aria-sort$=ending] button:after{content:" ▾"}.tableau [aria-sort=ascending] button:after{content:" ▴"}
 .tableau i{display:block;height:5px;min-width:0;background:#4b9186;border-radius:0 3px 3px 0}
 .tableau tfoot *{border-top:2px solid var(--marque);border-bottom:0}
@@ -165,15 +174,16 @@ h1 small{display:block;font-size:.8rem;font-weight:500;line-height:1.2}
 <div id="filtres" role="group" aria-label="Filtrer les lieux">
   <button data-f="douche" aria-pressed="false">Douches</button>
   <button data-f="toilettes" aria-pressed="false">Toilettes</button>
-  <button data-f="point_eau" aria-pressed="false">Points d'eau</button>
+  <button data-f="point_eau" aria-pressed="false" aria-label="Points d'eau"><span class="long">Points d'eau</span><span class="court">Eau</span></button>
+  <button data-pmr aria-pressed="false" aria-label="Accès PMR"><span class="long">Accès PMR</span><span class="court">PMR</span></button>
   <button data-f="tous" aria-pressed="true">Tous</button>
-  <button data-pmr aria-pressed="false">Accès PMR</button>
 </div>
 <main>
   <div id="carte" aria-label="Carte des lieux"></div>
   <button id="position" aria-label="Me situer" title="Me situer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 1.5V5M12 19v3.5M1.5 12H5M19 12h3.5"/></svg></button>
   <a id="logo" target="_blank" rel="noopener"><img src="logo-sillages.png" alt="Sillages, ouvrir le blog"></a>
   <div id="liste" hidden></div>
+  <div id="bord" hidden></div>
   <ul id="resultats" hidden></ul>
   <div id="viseur" hidden></div>
   <div id="placer" hidden>
@@ -182,7 +192,12 @@ h1 small{display:block;font-size:.8rem;font-weight:500;line-height:1.2}
   </div>
 </main>
 <nav>
-  <button id="vue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Liste</span></button>
+  <button id="vue" aria-haspopup="true" aria-expanded="false" aria-controls="vues"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><path d="m14 18.5 2.8-3 2.8 3"/></svg><span>Affichage</span></button>
+  <div id="vues" role="group" aria-label="Choisir l'affichage" hidden>
+    <button data-vue="carte" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 4-6 2.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20"/></svg><span>Carte</span></button>
+    <button data-vue="liste" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Liste par commune</span></button>
+    <button data-vue="bord" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M7 16v-4M12 16V6M17 16v-7"/></svg><span>Tableau de bord</span></button>
+  </div>
   <button id="ajouter" class="p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Ajouter un lieu</span></button>
   <a id="don" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg><span>Nous soutenir</span></a>
 </nav>
