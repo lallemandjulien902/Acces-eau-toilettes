@@ -477,7 +477,8 @@ const lienExterne = (href, texte, className = "") => el("a", { href, className, 
 function avecLiens(t) {
   t = t.replaceAll("{association}", C.association || "").replaceAll("{contact}", C.contact || "");
   return t.split(/(https?:\/\/[^\s)]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/).map((m, i) =>
-    i % 2 ? (m.includes("@") ? el("a", { href: "mailto:" + m }, m) : lienExterne(m, m.replace(/^https?:\/\//, ""))) : m);
+    i % 2 ? (m.includes("@") ? el("a", { href: "mailto:" + m }, m) : lienExterne(m, m.replace(/^https?:\/\//, "")))
+      : m.split(/\*\*(.+?)\*\*/).map((x, j) => j % 2 ? el("strong", {}, x) : x)).flat();
 }
 const SPECIAUX = {
   "{soutenir}": () => C.soutien && lienExterne(C.soutien, "Nous soutenir", "b p lien"),

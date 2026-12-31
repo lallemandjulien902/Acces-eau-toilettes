@@ -5,6 +5,7 @@
    Une ligne vide        nouveau paragraphe
    ## Titre              sous-titre
    - Texte               élément de liste
+   **Texte**             gras
    {association} {contact}                 repris de config.js
    {legende} {installer} {soutenir} {blog} blocs spéciaux, seuls sur leur ligne
    Les adresses web et e-mail deviennent des liens automatiquement.
@@ -50,10 +51,18 @@ Trouver des toilettes, une douche ou un point d'eau en état de marche ne devrai
 - Touchez « Ajouter », zoomez et placez la croix au bon endroit.
 - Remplissez le formulaire. Le lieu apparaît après vérification par l'association.
 
-## Bon à savoir
+## Les limites de Dolo
 
-- Dolo ne garantit pas que l'eau est potable : fiez-vous à l'affichage sur place.
-- Sans réseau, votre signalement est gardé puis envoyé à la prochaine ouverture avec connexion, mais sans les photos.`
+- **Liste incomplète.** Les lieux viennent d'OpenStreetMap et des signalements du public. Un lieu absent de la carte peut exister, et un lieu affiché peut avoir disparu.
+- **État à vérifier.** Dolo montre le dernier signalement reçu, avec sa date. La situation a pu changer depuis. Un rond gris veut dire que personne n'a encore signalé l'état.
+- **Eau non garantie potable.** Fiez-vous toujours à l'affichage sur place. En randonnée, partez avec assez d'eau.
+- **Accès non garanti.** Un lieu peut être fermé, payant ou réservé à certains usagers. Les horaires sont rarement connus.
+- **Accessibilité peu renseignée.** Le filtre PMR n'affiche que les lieux indiqués comme accessibles. D'autres peuvent l'être sans que ce soit précisé.
+- **Noms et positions approximatifs.** Beaucoup de noms sont calculés d'après la rue ou le lieu public le plus proche.
+- **Chiffres du tableau de bord.** Ils comptent les lieux recensés dans Dolo, pas tous ceux qui existent. Un chiffre bas peut venir d'un recensement incomplet.
+- **Sans réseau.** Le fond de carte et la recherche d'adresse ne fonctionnent pas. Votre signalement est gardé puis envoyé à la prochaine ouverture avec connexion, mais sans les photos.
+
+Une erreur ou un oubli ? Signalez-le dans l'application ou écrivez-nous : {contact}`
   },
   {
     titre: "Installer Dolo",
