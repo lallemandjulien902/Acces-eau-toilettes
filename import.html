@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Préparer l'import OpenStreetMap</title>
+<style>body{font:17px/1.5 system-ui,sans-serif;max-width:600px;margin:30px auto;padding:0 18px;color:#12303a}
+button,a.b{display:inline-block;font:inherit;font-weight:600;background:#0b4f5c;color:#fff;border:0;border-radius:10px;padding:13px 18px;text-decoration:none}</style>
+</head>
+<body>
+<h1>Récupérer les lieux déjà connus</h1>
+<p>Cette page interroge OpenStreetMap et prépare un fichier <b>lieux.csv</b> à importer dans la table « lieux » de Supabase.</p>
+<button id="go">Préparer le fichier</button>
+<p id="r" role="status"></p>
+<script>
+const Z = "(-21.42,55.18,-20.85,55.86)";
+const REQ = `[out:json][timeout:90];(
+nwr["amenity"="toilets"]${Z};nwr["amenity"="shower"]${Z};nwr["amenity"="drinking_water"]${Z};
+nwr["amenity"="water_point"]${Z};nwr["man_made"="water_tap"]${Z};nwr["amenity"="fountain"]["drinking_water"="yes"]${Z};
+);out center tags;`;
+const ouiNon = v => v === "yes" ? "true" : v === "no" ? "false" : "";
+const csv = v => v == null || v === "" ? "" : /[",\r\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+function versCSV(elements) {
+  const lignes = [], n = { toilettes: 0, douche: 0, point_eau: 0 };
+  for (const e of elements) {
+    const t = e.tags || {}, lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
+    if (lat == null || ["private", "no"].includes(t.access)) continue;
+    const type = t.amenity === "toilets" ? "toilettes" : t.amenity === "shower" ? "douche" : "point_eau";
+    n[type]++;
+    lignes.push([`${e.type}/${e.id}`, type, (t.name || "").slice(0, 120), lat, lon, ouiNon(t.wheelchair), ouiNon(t.fee),
+      (t.opening_hours || "").slice(0, 200), "publie"].map(csv).join(","));
+  }
+  return { n, texte: ["osm_ref,type,nom,latitude,longitude,acces_pmr,payant,horaires,statut", ...lignes].join("\n") };
+}
+document.querySelector("#go").onclick = async ev => {
+  const b = ev.target, r = document.querySelector("#r");
+  b.disabled = true; r.textContent = "Recherche en cours, jusqu'à une minute…";
+  try {
+    const rep = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: new URLSearchParams({ data: REQ }) });
+    if (!rep.ok) throw new Error(rep.status);
+    const data = await rep.json();
+    if (data.remark) throw new Error(data.remark);
+    const { n, texte } = versCSV(data.elements);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([texte], { type: "text/csv" })); a.download = "lieux.csv"; a.className = "b"; a.textContent = "Télécharger lieux.csv";
+    r.replaceChildren(`Trouvé : ${n.toilettes} toilettes, ${n.douche} douches, ${n.point_eau} points d'eau.`, document.createElement("br"), document.createElement("br"), a);
+  } catch (e) { console.error(e); r.textContent = "OpenStreetMap ne répond pas. Attendez quelques minutes et réessayez."; }
+  b.disabled = false;
+};
+</script>
+</body>
+</html>
