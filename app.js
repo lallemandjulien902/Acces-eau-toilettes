@@ -510,12 +510,13 @@ function miseEnPage(texte) {
 const PAR_TYPE = [["Douches", l => l.type === "douche"], ["Toilettes", l => l.type === "toilettes"], ["Points d'eau", l => l.type === "point_eau"]];
 const PAGES_BORD = [
   { onglet: "Résumé", contenu: resumeBord },
-  { onglet: "Par commune", contenu: () => tableau({
+  { onglet: "Communes", contenu: () => tableau({
     titre: "Nombre d'équipements", colonnes: PAR_TYPE,
     note: "Lieux recensés dans Dolo. Une commune peut avoir d'autres équipements, pas encore signalés." }) },
-  { onglet: "Par habitant·e", contenu: () => tableau({
+  { onglet: "Habitant·es", contenu: () => tableau({
     titre: "Équipements pour 1 000 habitant·es", colonnes: PAR_TYPE, parHabitants: 1000,
-    note: "Permet de comparer les communes entre elles, quelle que soit leur taille. Les communes touristiques ou de randonnée ressortent plus haut : elles équipent aussi leurs visiteur·euses." }) }
+    note: "Permet de comparer les communes entre elles, quelle que soit leur taille. Les communes touristiques ou de randonnée ressortent plus haut : elles équipent aussi leurs visiteur·euses." }) },
+  { onglet: "Chaleur", contenu: carteChaleur }
 ];
 let pageBord = 0;
 const HABITANTS = window.POPULATION?.communes || {};
@@ -578,10 +579,85 @@ function resumeBord() {
     el("button", { className: "b", style: "width:100%", onclick: () => allerBord(2) }, "Comparer toutes les communes")
   ];
 }
+/* Carte de chaleur : communes plus ou moins foncées selon le nombre d'équipements */
+const TEINTES = ["#d6ece8", "#a5d4cc", "#6cb2a6", "#3b8175", "#1e4e46"];
+const svg = (tag, props, ...enfants) => {
+  const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(props)) n.setAttribute(k, v);
+  n.append(...enfants); return n;
+};
+let formes = null; // tracés et position du chiffre, calculés une seule fois
+function formesCommunes() {
+  if (formes) return formes;
+  const k = 1000, cx = Math.cos(21.13 * Math.PI / 180), X = x => (x - 55.21) * cx * k, Y = y => (-20.865 - y) * k;
+  return formes = (window.COMMUNES || []).map(([nom, zones]) => {
+    const z = zones.map(a => a.map(([x, y]) => [X(x), Y(y)]));
+    const g = z.reduce((a, b) => b.length > a.length ? b : a); // plus grande zone
+    const xs = g.map(p => p[0]), ys = g.map(p => p[1]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    let centre = [(x0 + x1) / 2, (y0 + y1) / 2], mieux = -1;
+    for (let a = 1; a < 24; a++) for (let b = 1; b < 24; b++) { // point le plus loin des bords
+      const px = x0 + (x1 - x0) * a / 24, py = y0 + (y1 - y0) * b / 24;
+      let dedans = false, d = Infinity;
+      for (let i = 0, j = g.length - 1; i < g.length; j = i++) {
+        const [xi, yi] = g[i], [xj, yj] = g[j];
+        if (yi > py !== yj > py && px < (xj - xi) * (py - yi) / (yj - yi) + xi) dedans = !dedans;
+        d = Math.min(d, (xi - px) ** 2 + (yi - py) ** 2);
+      }
+      if (dedans && d > mieux) { mieux = d; centre = [px, py]; }
+    }
+    return { nom, centre, trace: z.map(a => "M" + a.map(p => p.map(v => v.toFixed(1)).join(" ")).join("L") + "Z").join("") };
+  });
+}
+let typeChaleur = PAR_TYPE.length; // le dernier choix : tous les équipements
+function carteChaleur() {
+  const noms = [...PAR_TYPE.map(c => c[0]), "Tous"], total = PAR_TYPE.length;
+  const donnees = new Map(compter(PAR_TYPE).map(d => [d.nom, d.n]));
+  const zone = el("div", {}), detail = el("div", { className: "detail", role: "status" }), boutons = [];
+  const quoi = n => (typeChaleur === total ? "équipement" + (n > 1 ? "s" : "")
+    : typeChaleur === 0 ? "douche" + (n > 1 ? "s" : "") : typeChaleur === 1 ? "toilettes" : n > 1 ? "points d'eau" : "point d'eau");
+  const dessinerCarte = () => {
+    const val = nom => donnees.get(nom)?.[typeChaleur] || 0;
+    const max = Math.max(1, ...[...donnees.keys()].map(val));
+    // Paliers resserrés en bas de l'échelle : quelques communes concentrent la plupart des lieux
+    const paliers = [...new Set(TEINTES.map((_, i) => Math.max(i + 1, Math.round(max * ((i + 1) / TEINTES.length) ** 2))).map(v => Math.min(v, max)))];
+    const rang = n => paliers.findIndex(p => n <= p);
+    const teinte = i => TEINTES[TEINTES.length - paliers.length + i];
+    const fond = n => n ? teinte(rang(n)) : "#fff";
+    const contours = svg("g", {}), chiffres = svg("g", {});
+    const choisir = (nom, trace) => {
+      contours.querySelector(".choisie")?.classList.remove("choisie");
+      trace.classList.add("choisie"); contours.append(trace);
+      const n = val(nom);
+      detail.replaceChildren(el("p", {}, el("strong", {}, nom), ` : ${n || "aucun"}${!n && typeChaleur < 2 ? "e" : ""} ${quoi(n)} recensé${typeChaleur < 2 ? "e" : ""}${n > 1 || typeChaleur === 1 ? "s" : ""}`),
+        ...(n ? [el("button", { className: "b", onclick: () => voirCommune(nom, ["douche", "toilettes", "point_eau"][typeChaleur] || "tous") }, "Voir la liste")] : []));
+    };
+    for (const f of formesCommunes()) {
+      const n = val(f.nom), t = svg("path", { d: f.trace, fill: fond(n), tabindex: 0, role: "button", "aria-label": `${f.nom} : ${n}` });
+      t.onclick = () => choisir(f.nom, t);
+      t.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choisir(f.nom, t); } };
+      contours.append(t);
+      chiffres.append(svg("text", { x: f.centre[0], y: f.centre[1], fill: n && TEINTES.indexOf(fond(n)) > 2 ? "#fff" : "#23302e" }, String(n)));
+    }
+    detail.replaceChildren(el("p", { className: "doux" }, "Touchez une commune pour voir son nom et ses lieux."));
+    zone.replaceChildren(
+      svg("svg", { viewBox: "-8 -8 612 556", class: "chaleur", role: "group", "aria-label": "Carte de La Réunion : nombre d'équipements par commune" }, contours, chiffres),
+      el("div", { className: "echelle" }, ...[["#fff", "0"], ...paliers.map((p, i) => {
+        const de = i ? paliers[i - 1] + 1 : 1; return [teinte(i), de === p ? String(p) : `${de} à ${p}`];
+      })].map(([c, t]) => el("span", {}, el("i", { ariaHidden: "true", style: "background:" + c }), t))));
+    boutons.forEach((b, i) => b.setAttribute("aria-pressed", i === typeChaleur));
+  };
+  boutons.push(...noms.map((n, i) => el("button", { onclick: () => { typeChaleur = i; dessinerCarte(); } }, n)));
+  dessinerCarte();
+  return [el("h2", {}, "Nombre d'équipements par commune"),
+    el("div", { className: "choixtype", role: "group", ariaLabel: "Type d'équipement" }, ...boutons),
+    zone, detail,
+    el("p", { className: "doux" }, "Plus la commune est foncée, plus elle a de lieux recensés dans Dolo. Les couleurs s'adaptent au type choisi. Les communes les plus peuplées ressortent souvent davantage : voir aussi l'onglet Habitant·es.")];
+}
 function allerBord(i) { pageBord = i; dessinerBord(); $("#bord").scrollTop = 0; }
-function voirCommune(nom) {
-  filtre = "tous"; pmr = false;
-  document.querySelectorAll("#filtres button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === "tous"));
+function voirCommune(nom, type = "tous") {
+  filtre = type; pmr = false;
+  document.querySelectorAll("#filtres button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === filtre));
   ouvertes.clear(); ouvertes.add(nom); dessiner(); basculer(true);
   [...document.querySelectorAll("#liste details")].find(d => d.open)?.scrollIntoView();
 }
