@@ -1,6 +1,6 @@
 // Garde l'application ouvrable sans réseau. Réseau d'abord : les mises à jour arrivent toutes seules.
-const CACHE = "app-v17";
-const FICHIERS = ["./", "index.html", "app.js", "config.js", "formulaires.js", "pages.js", "communes.js", "population.js", "logo-sillages.png", "leaflet.js", "leaflet.css",
+const CACHE = "app-v18";
+const FICHIERS = ["./", "index.html", "app.js", "config.js", "formulaires.js", "pages.js", "communes.js", "population.js", "quartiers.js", "logo-sillages.png", "leaflet.js", "leaflet.css",
   "leaflet.markercluster.js", "MarkerCluster.css", "manifest.webmanifest", "icone-192.png"];
 self.addEventListener("install", e => {
   self.skipWaiting();

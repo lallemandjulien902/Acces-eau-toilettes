@@ -751,10 +751,10 @@ const svg = (tag, props, ...enfants) => {
   for (const [k, v] of Object.entries(props)) n.setAttribute(k, v);
   n.append(...enfants); return n;
 };
+const X = x => (x - 55.21) * Math.cos(21.13 * Math.PI / 180) * 1000, Y = y => (-20.865 - y) * 1000; // degrés -> repère du dessin
 let formes = null; // tracés et position du chiffre, calculés une seule fois
 function formesCommunes() {
   if (formes) return formes;
-  const k = 1000, cx = Math.cos(21.13 * Math.PI / 180), X = x => (x - 55.21) * cx * k, Y = y => (-20.865 - y) * k;
   return formes = (window.COMMUNES || []).map(([nom, zones]) => {
     const z = zones.map(a => a.map(([x, y]) => [X(x), Y(y)]));
     const g = z.reduce((a, b) => b.length > a.length ? b : a); // plus grande zone
@@ -771,53 +771,175 @@ function formesCommunes() {
       }
       if (dedans && d > mieux) { mieux = d; centre = [px, py]; }
     }
-    return { nom, centre, trace: z.map(a => "M" + a.map(p => p.map(v => v.toFixed(1)).join(" ")).join("L") + "Z").join("") };
+    return { nom, centre, boite: [Math.min(...z.flat().map(p => p[0])), Math.min(...z.flat().map(p => p[1])), Math.max(...z.flat().map(p => p[0])), Math.max(...z.flat().map(p => p[1]))], trace: z.map(a => "M" + a.map(p => p.map(v => v.toFixed(1)).join(" ")).join("L") + "Z").join("") };
   });
 }
-let typeChaleur = PAR_TYPE.length; // le dernier choix : tous les équipements
-function carteChaleur() {
-  const noms = [...PAR_TYPE.map(c => c[0]), "Tous"], total = PAR_TYPE.length;
-  const donnees = new Map(compter(PAR_TYPE).map(d => [d.nom, d.n]));
-  const zone = el("div", {}), detail = el("div", { className: "detail", role: "status" }), boutons = [];
-  const quoi = n => (typeChaleur === total ? "équipement" + (n > 1 ? "s" : "")
-    : typeChaleur === 0 ? "douche" + (n > 1 ? "s" : "") : typeChaleur === 1 ? "toilettes" : n > 1 ? "points d'eau" : "point d'eau");
-  const dessinerCarte = () => {
-    const val = nom => donnees.get(nom)?.[typeChaleur] || 0;
-    const max = Math.max(1, ...[...donnees.keys()].map(val));
-    // Paliers resserrés en bas de l'échelle : quelques communes concentrent la plupart des lieux
-    const paliers = [...new Set(TEINTES.map((_, i) => Math.max(i + 1, Math.round(max * ((i + 1) / TEINTES.length) ** 2))).map(v => Math.min(v, max)))];
-    const rang = n => paliers.findIndex(p => n <= p);
-    const teinte = i => TEINTES[TEINTES.length - paliers.length + i];
-    const fond = n => n ? teinte(rang(n)) : "#fff";
-    const contours = svg("g", {}), chiffres = svg("g", {});
-    const choisir = (nom, trace) => {
-      contours.querySelector(".choisie")?.classList.remove("choisie");
-      trace.classList.add("choisie"); contours.append(trace);
-      const n = val(nom);
-      detail.replaceChildren(el("p", {}, el("strong", {}, nom), ` : ${n || "aucun"}${!n && typeChaleur < 2 ? "e" : ""} ${quoi(n)} recensé${typeChaleur < 2 ? "e" : ""}${n > 1 || typeChaleur === 1 ? "s" : ""}`),
-        ...(n ? [el("button", { className: "b", onclick: () => voirCommune(nom, ["douche", "toilettes", "point_eau"][typeChaleur] || "tous") }, "Voir la liste")] : []));
-    };
-    for (const f of formesCommunes()) {
-      const n = val(f.nom), t = svg("path", { d: f.trace, fill: fond(n), tabindex: 0, role: "button", "aria-label": `${f.nom} : ${n}` });
-      t.onclick = () => choisir(f.nom, t);
-      t.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choisir(f.nom, t); } };
-      contours.append(t);
-      chiffres.append(svg("text", { x: f.centre[0], y: f.centre[1], fill: n && TEINTES.indexOf(fond(n)) > 2 ? "#fff" : "#23302e" }, String(n)));
+let typeChaleur = PAR_TYPE.length;            // le dernier choix : tous les équipements
+const mesure = { ile: "nombre", commune: "densite" }; // chaque échelle garde son réglage
+let communeZoom = null;                        // commune affichée en détail, null : toute l'île
+const PETIT = 100;                             // sous ce nombre d'habitant·es, la densité n'a pas de sens
+const VUE_ILE = [-8, -8, 612, 556];
+
+function dansZone(x, y, z) {
+  let d = false;
+  for (let i = 0, j = z.length - 1; i < z.length; j = i++) {
+    const [xi, yi] = z[i], [xj, yj] = z[j];
+    if (yi > y !== yj > y && x < (xj - xi) * (y - yi) / (yj - yi) + xi) d = !d;
+  }
+  return d;
+}
+// Range les lieux d'une commune par quartier. Hors de tout contour (bord de mer) : quartier le plus proche.
+function parQuartier(commune, quartiers) {
+  const res = new Map(quartiers.map(q => [q.code, []]));
+  for (const l of lieux) {
+    if (communeDe(l) !== commune) continue;
+    let q = quartiers.find(q => q.zones.some(z => dansZone(l.longitude, l.latitude, z)));
+    if (!q) {
+      let m = Infinity;
+      for (const x of quartiers) for (const z of x.zones) for (const p of z) {
+        const d = (p[0] - l.longitude) ** 2 + (p[1] - l.latitude) ** 2; if (d < m) { m = d; q = x; }
+      }
     }
-    detail.replaceChildren(el("p", { className: "doux" }, "Touchez une commune pour voir son nom et ses lieux."));
-    zone.replaceChildren(
-      svg("svg", { viewBox: "-8 -8 612 556", class: "chaleur", role: "group", "aria-label": "Carte de La Réunion : nombre d'équipements par commune" }, contours, chiffres),
-      el("div", { className: "echelle" }, ...[["#fff", "0"], ...paliers.map((p, i) => {
-        const de = i ? paliers[i - 1] + 1 : 1; return [teinte(i), de === p ? String(p) : `${de} à ${p}`];
-      })].map(([c, t]) => el("span", {}, el("i", { ariaHidden: "true", style: "background:" + c }), t))));
-    boutons.forEach((b, i) => b.setAttribute("aria-pressed", i === typeChaleur));
+    res.get(q.code).push(l);
+  }
+  return res;
+}
+// Échelle de couleurs : { fond(valeur), legende: [[couleur, texte]...] }
+function echelle(valeurs, enDensite) {
+  const max = Math.max(...valeurs.filter(v => v !== null), 0);
+  if (enDensite) { // paliers fixes, pour comparer les communes entre elles
+    const p = max <= 0.5 ? [0.05, 0.1, 0.2, 0.3] : [0.5, 1, 2, 5], f = n => n.toLocaleString("fr-FR");
+    return {
+      fond: v => v === null ? "#dcdcdc" : !v ? "#fff" : TEINTES[p.findIndex(x => v <= x) < 0 ? 4 : p.findIndex(x => v <= x)],
+      legende: [["#fff", "0"], [TEINTES[0], "jusqu'à " + f(p[0])], ...p.slice(1).map((x, i) => [TEINTES[i + 1], `${f(p[i])} à ${f(x)}`]), [TEINTES[4], "plus de " + f(p[3])]]
+    };
+  }
+  const m = Math.max(1, max);
+  const p = [...new Set(TEINTES.map((_, i) => Math.max(i + 1, Math.round(m * ((i + 1) / TEINTES.length) ** 2))).map(v => Math.min(v, m)))];
+  const t = i => TEINTES[TEINTES.length - p.length + i];
+  return { fond: v => v ? t(p.findIndex(x => v <= x)) : "#fff",
+    legende: [["#fff", "0"], ...p.map((x, i) => { const de = i ? p[i - 1] + 1 : 1; return [t(i), de === x ? String(x) : `${de} à ${x}`]; })] };
+}
+function carteChaleur() {
+  const TOUS = PAR_TYPE.length, noms = [...PAR_TYPE.map(c => c[0]), "Tous"];
+  const duType = l => typeChaleur === TOUS || PAR_TYPE[typeChaleur][1](l);
+  const quoi = n => typeChaleur === TOUS ? (n > 1 ? "équipements" : "équipement") : typeChaleur === 0 ? (n > 1 ? "douches" : "douche") : typeChaleur === 1 ? "toilettes" : n > 1 ? "points d'eau" : "point d'eau";
+  const compte = n => n ? `${n} ${quoi(n)}` : `${typeChaleur < 2 ? "Aucune" : "Aucun"} ${quoi(0)}`;
+  const densite = (n, hab) => hab >= PETIT ? n / hab * 1000 : null;
+  const phrase = (n, hab) => hab === null ? "Population inconnue." : hab < PETIT ? `${hab} habitant·es : trop peu pour calculer une densité.`
+    : `${nombre(hab)} habitant·es, soit ${taux(n / hab * 1000)} pour 1 000.`;
+
+  const titre = el("h2", {}), retour = el("button", { className: "b retourile", onclick: () => { communeZoom = null; dessinerCarte(true); } }, "‹ Toute l'île");
+  const dessin = svg("svg", { class: "chaleur", role: "group" }), legende = el("div", { className: "echelle" });
+  const detail = el("div", { className: "detail", role: "status" }), note = el("p", { className: "doux" }), boutonsType = [], boutonsMesure = [];
+  let vue = [...VUE_ILE], jeton = 0;
+  dessin.setAttribute("viewBox", vue.join(" "));
+
+  function cadrer(cible, anime) {
+    const depart = [...vue], t0 = performance.now(), moi = jeton;
+    if (!anime || matchMedia("(prefers-reduced-motion: reduce)").matches) { vue = cible; return dessin.setAttribute("viewBox", vue.join(" ")); }
+    requestAnimationFrame(function pas(t) {
+      const a = Math.min(1, Math.max(0, (t - t0) / 380)), e = 1 - (1 - a) ** 3;
+      vue = depart.map((v, i) => v + (cible[i] - v) * e);
+      dessin.setAttribute("viewBox", vue.join(" "));
+      if (a < 1 && moi === jeton) requestAnimationFrame(pas);
+    });
+  }
+  const cadre = ([x0, y0, x1, y1]) => { // même proportion que la carte de l'île, avec une marge
+    let l = (x1 - x0) * 1.08, h = (y1 - y0) * 1.08; const r = VUE_ILE[2] / VUE_ILE[3];
+    if (l / h > r) h = l / r; else l = h * r;
+    return [(x0 + x1) / 2 - l / 2, (y0 + y1) / 2 - h / 2, l, h];
   };
-  boutons.push(...noms.map((n, i) => el("button", { onclick: () => { typeChaleur = i; dessinerCarte(); } }, n)));
-  dessinerCarte();
-  return [el("h2", {}, "Nombre d'équipements par commune"),
-    el("div", { className: "choixtype", role: "group", ariaLabel: "Type d'équipement" }, ...boutons),
-    zone, detail,
-    el("p", { className: "doux" }, "Plus la commune est foncée, plus elle a de lieux recensés dans Dolo. Les couleurs s'adaptent au type choisi. Les communes les plus peuplées ressortent souvent davantage : voir aussi l'onglet Densité.")];
+  const forme = (trace, fond, libelle, action) => {
+    const p = svg("path", { d: trace, fill: fond, ...(action && { tabindex: 0, role: "button", "aria-label": libelle }) });
+    if (action) { p.onclick = () => action(p); p.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); action(p); } }; }
+    return p;
+  };
+  const choisir = p => { dessin.querySelector(".choisie")?.classList.remove("choisie"); p.classList.add("choisie"); p.parentNode.append(p); };
+  const montrerDetail = (nom, texte, bouton) => detail.replaceChildren(el("p", {}, el("strong", {}, nom), el("span", {}, texte)), ...(bouton ? [bouton] : []));
+  const montrerLegende = l => legende.replaceChildren(...l.map(([c, t]) => el("span", {}, el("i", { ariaHidden: "true", style: "background:" + c }), t)));
+
+  function dessinerIle() {
+    const d = mesure.ile === "densite";
+    const donnees = compter(PAR_TYPE).map(x => ({ ...x, v: d ? densite(x.n[typeChaleur], x.hab) : x.n[typeChaleur] }));
+    const par = new Map(donnees.map(x => [x.nom, x])), e = echelle(donnees.map(x => x.v), d);
+    const contours = svg("g", {}), chiffres = svg("g", { class: "chiffres" });
+    for (const f of formesCommunes()) {
+      const x = par.get(f.nom) || { v: 0 }, fond = e.fond(x.v), texte = x.v === null ? "–" : d && x.v ? taux(x.v) : String(x.v);
+      contours.append(forme(f.trace, fond, `${f.nom} : ${texte}. Voir les quartiers`, () => { communeZoom = f.nom; dessinerCarte(true); }));
+      chiffres.append(svg("text", { x: f.centre[0], y: f.centre[1], "font-size": d ? 20 : 24, fill: TEINTES.indexOf(fond) > 2 ? "#fff" : "#23302e" }, texte));
+    }
+    dessin.replaceChildren(contours, chiffres);
+    montrerLegende(e.legende);
+    detail.replaceChildren(el("p", { className: "doux" }, "Touchez une commune pour voir ses quartiers."));
+    note.textContent = d ? `Équipements recensés pour 1 000 habitant·es. Population : Insee, ${window.POPULATION?.annee}.`
+      : "Plus la commune est foncée, plus elle a de lieux recensés dans Dolo. Les couleurs s'adaptent au type choisi.";
+  }
+  function points(liste, large) {
+    return svg("g", { class: "points" }, ...liste.map(l => svg("circle", { cx: X(l.longitude), cy: Y(l.latitude), r: large / 130 })));
+  }
+  function dessinerCommune(quartiers, erreur) {
+    const d = mesure.commune === "densite", f = formesCommunes().find(x => x.nom === communeZoom), large = cadre(f.boite)[2];
+    const ici = lieux.filter(l => communeDe(l) === communeZoom && duType(l)), hab = HABITANTS[communeZoom] || null;
+    const voisines = svg("g", { class: "voisines" }, ...formesCommunes().filter(x => x !== f)
+      .map(x => forme(x.trace, "#eef2f1", "Voir " + x.nom, () => { communeZoom = x.nom; dessinerCarte(true); })));
+    const resume = () => montrerDetail(communeZoom, ` : ${compte(ici.length).toLowerCase()}. ${phrase(ici.length, hab)}`,
+      ici.length ? el("button", { className: "b", onclick: () => voirCommune(communeZoom, ["douche", "toilettes", "point_eau"][typeChaleur] || "tous") }, "Voir la liste") : null);
+    if (!quartiers) {
+      dessin.replaceChildren(voisines, svg("g", {}, forme(f.trace, "#dff0ec")), points(ici, large));
+      legende.replaceChildren();
+      if (erreur) montrerDetail(communeZoom, " : les quartiers n'ont pas pu être chargés. Vérifiez votre connexion.", el("button", { className: "b", onclick: () => dessinerCarte(false) }, "Réessayer"));
+      else detail.replaceChildren(el("p", { className: "doux" }, "Chargement des quartiers…"));
+      note.textContent = "";
+      return;
+    }
+    const seul = quartiers.length === 1, rang = parQuartier(communeZoom, quartiers);
+    const donnees = quartiers.map(q => {
+      const l = rang.get(q.code).filter(duType), h = q.hab ?? (seul ? hab : null);
+      return { q, l, h, v: d ? (h === null ? null : densite(l.length, h)) : l.length };
+    });
+    const e = echelle(donnees.map(x => x.v), d), contours = svg("g", {});
+    for (const x of donnees) {
+      const trace = x.q.zones.map(z => "M" + z.map(([a, b]) => X(a).toFixed(2) + " " + Y(b).toFixed(2)).join("L") + "Z").join("");
+      contours.append(forme(trace, e.fond(x.v), `${x.q.nom} : ${compte(x.l.length)}`, p => {
+        choisir(p);
+        montrerDetail(x.q.nom, ` : ${compte(x.l.length).toLowerCase()}. ${phrase(x.l.length, x.h)}`,
+          x.l.length ? el("button", { className: "b", onclick: () => montrer(el("h2", {}, x.q.nom), el("p", { className: "doux" }, `${communeZoom}. ${compte(x.l.length)}.`),
+            el("div", { className: "lignes" }, ...x.l.map(l => ligne({ l, d: moi ? distance(l) : 0 })))) }, "Voir les lieux") : null);
+      }));
+    }
+    dessin.replaceChildren(voisines, contours, points(ici, large));
+    montrerLegende([...e.legende, ...(donnees.some(x => x.v === null) ? [["#dcdcdc", "peu habité"]] : [])]);
+    resume();
+    note.textContent = (seul ? "L'Insee ne découpe pas cette commune en quartiers. " : "Touchez un quartier pour voir ses chiffres. Chaque point est un équipement. ")
+      + (d ? "Dans un quartier peu peuplé, un seul équipement suffit à donner une densité élevée. " : "")
+      + (seul ? `Population : Insee, ${window.POPULATION?.annee}.` : "Quartiers : Iris, Insee et IGN. Population : Insee, 2023.");
+  }
+  async function dessinerCarte(anime) {
+    const moiJeton = ++jeton, ile = !communeZoom, echelleVue = ile ? "ile" : "commune";
+    dessin.classList.toggle("ile", ile); detail.classList.toggle("court1", ile);
+    titre.textContent = ile ? "Équipements par commune" : communeZoom;
+    retour.hidden = ile;
+    boutonsType.forEach((b, i) => b.setAttribute("aria-pressed", i === typeChaleur));
+    boutonsMesure.forEach(([b, m]) => b.setAttribute("aria-pressed", mesure[echelleVue] === m));
+    dessin.setAttribute("aria-label", ile ? "Carte de La Réunion par commune" : "Carte de " + communeZoom + " par quartier");
+    if (ile) { cadrer([...VUE_ILE], anime); return dessinerIle(); }
+    cadrer(cadre(formesCommunes().find(x => x.nom === communeZoom).boite), anime);
+    let q = null, erreur = false;
+    const attente = setTimeout(() => { if (moiJeton === jeton) dessinerCommune(null); }, 60); // déjà en mémoire : pas de clignotement
+    try { q = await QUARTIERS.charger(communeZoom); } catch (e) { console.error(e); erreur = true; }
+    clearTimeout(attente);
+    if (moiJeton === jeton) dessinerCommune(q, erreur); // on a pu changer de commune entre-temps
+  }
+  boutonsType.push(...noms.map((n, i) => el("button", { onclick: () => { typeChaleur = i; dessinerCarte(false); } }, n)));
+  boutonsMesure.push(...[["nombre", "Nombre"], ["densite", "Pour 1 000 habitant·es"]].map(([m, t]) =>
+    [el("button", { onclick: () => { mesure[communeZoom ? "commune" : "ile"] = m; dessinerCarte(false); } }, t), m]));
+  if (communeZoom) vue = cadre(formesCommunes().find(x => x.nom === communeZoom).boite);
+  dessinerCarte(false);
+  return [el("div", { className: "titrecarte" }, titre, retour),
+    el("div", { className: "choixtype", role: "group", ariaLabel: "Type d'équipement" }, ...boutonsType),
+    el("div", { className: "choixtype mesure", role: "group", ariaLabel: "Mesure affichée" }, ...boutonsMesure.map(b => b[0])),
+    dessin, detail, legende, note];
 }
 function allerBord(i) { pageBord = i; dessinerBord(); $("#bord").scrollTop = 0; }
 function voirCommune(nom, type = "tous") {
