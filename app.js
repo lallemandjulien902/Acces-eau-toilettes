@@ -808,7 +808,7 @@ function parQuartier(commune, quartiers) {
 function echelle(valeurs, enDensite) {
   const max = Math.max(...valeurs.filter(v => v !== null), 0);
   if (enDensite) { // paliers fixes, pour comparer les communes entre elles
-    const p = max <= 0.5 ? [0.05, 0.1, 0.2, 0.3] : [0.5, 1, 2, 5], f = n => n.toLocaleString("fr-FR");
+    const p = max && max <= 0.5 ? [0.05, 0.1, 0.2, 0.3] : [0.5, 1, 2, 5], f = n => n.toLocaleString("fr-FR");
     return {
       fond: v => v === null ? "#dcdcdc" : !v ? "#fff" : TEINTES[p.findIndex(x => v <= x) < 0 ? 4 : p.findIndex(x => v <= x)],
       legende: [["#fff", "0"], [TEINTES[0], "jusqu'à " + f(p[0])], ...p.slice(1).map((x, i) => [TEINTES[i + 1], `${f(p[i])} à ${f(x)}`]), [TEINTES[4], "plus de " + f(p[3])]]
@@ -827,7 +827,7 @@ function carteChaleur() {
   const compte = n => n ? `${n} ${quoi(n)}` : `${typeChaleur < 2 ? "Aucune" : "Aucun"} ${quoi(0)}`;
   const densite = (n, hab) => hab >= PETIT ? n / hab * 1000 : null;
   const phrase = (n, hab) => hab === null ? "Population inconnue." : hab < PETIT ? `${hab} habitant·es : trop peu pour calculer une densité.`
-    : `${nombre(hab)} habitant·es, soit ${taux(n / hab * 1000)} pour 1 000.`;
+    : !n ? `${nombre(hab)} habitant·es.` : `${nombre(hab)} habitant·es, soit ${taux(n / hab * 1000)} pour 1 000.`;
 
   const titre = el("h2", {}), retour = el("button", { className: "b retourile", onclick: () => { communeZoom = null; dessinerCarte(true); } }, "‹ Toute l'île");
   const dessin = svg("svg", { class: "chaleur", role: "group" }), legende = el("div", { className: "echelle" });
@@ -838,6 +838,7 @@ function carteChaleur() {
   function cadrer(cible, anime) {
     const depart = [...vue], t0 = performance.now(), moi = jeton;
     if (!anime || matchMedia("(prefers-reduced-motion: reduce)").matches) { vue = cible; return dessin.setAttribute("viewBox", vue.join(" ")); }
+    setTimeout(() => { if (moi === jeton) { vue = cible; dessin.setAttribute("viewBox", vue.join(" ")); } }, 450); // si l'animation est freinée
     requestAnimationFrame(function pas(t) {
       const a = Math.min(1, Math.max(0, (t - t0) / 380)), e = 1 - (1 - a) ** 3;
       vue = depart.map((v, i) => v + (cible[i] - v) * e);
@@ -922,7 +923,7 @@ function carteChaleur() {
     retour.hidden = ile;
     boutonsType.forEach((b, i) => b.setAttribute("aria-pressed", i === typeChaleur));
     boutonsMesure.forEach(([b, m]) => b.setAttribute("aria-pressed", mesure[echelleVue] === m));
-    dessin.setAttribute("aria-label", ile ? "Carte de La Réunion par commune" : "Carte de " + communeZoom + " par quartier");
+    dessin.setAttribute("aria-label", ile ? "Carte de La Réunion par commune" : communeZoom + " : carte par quartier");
     if (ile) { cadrer([...VUE_ILE], anime); return dessinerIle(); }
     cadrer(cadre(formesCommunes().find(x => x.nom === communeZoom).boite), anime);
     let q = null, erreur = false;
