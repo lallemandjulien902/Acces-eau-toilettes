@@ -1,0 +1,6 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Essai IRIS</title><pre id="r">…</pre>
+<script src="quartiers.js"></script><script>
+(async()=>{const r=document.querySelector("#r");r.textContent="";let total=0,hab=0,oct=0;
+for(const c of Object.keys(QUARTIERS.CODES)){const t=Date.now();try{const q=await QUARTIERS.charger(c);const h=q.reduce((a,x)=>a+(x.hab||0),0),o=JSON.stringify(q).length;total+=q.length;hab+=h;oct+=o;
+r.textContent+=`${c} : ${q.length} iris, ${q.filter(x=>x.hab===null).length} sans pop, ${h} hab, ${Math.round(o/1024)} Ko, ${Date.now()-t} ms, ${q.filter(x=>x.hab!==null&&x.hab<100).length} <100, ex ${q[0].nom} (${q[0].type})\n`}catch(e){r.textContent+=`${c} : ERREUR ${e.message}\n`}await new Promise(s=>setTimeout(s,2100))}
+r.textContent+=`FIN ${total} iris, ${hab} hab, ${Math.round(oct/1024)} Ko`})()</script>
