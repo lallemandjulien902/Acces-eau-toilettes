@@ -34,7 +34,7 @@ Trouver des toilettes, une douche ou un point d'eau en état de marche devrait �
 - **« Le plus proche »** montre les 3 lieux les plus proches de vous. « Y aller » ouvre l'itinéraire dans votre application GPS (Google Maps, Waze…).
 - Touchez la cible, en bas à droite de la carte, pour vous situer.
 - Touchez la loupe pour chercher une adresse, une plage ou un quartier.
-- Dans le tableau de bord, onglet Carte, touchez une commune pour voir ses quartiers. « Toute l'île » ramène à la carte complète.
+- Dans le tableau de bord, onglet Carte, touchez une commune pour voir ses quartiers, puis un quartier pour l'agrandir. Vous pouvez aussi zoomer avec deux doigts. « Toute l'île » ramène à la carte complète.
 - Touchez un nombre sur la carte pour voir les lieux regroupés.
 - « Affichage », en bas à gauche, permet de passer de la carte à la liste par commune ou au tableau de bord.
 
@@ -66,7 +66,7 @@ Trouver des toilettes, une douche ou un point d'eau en état de marche devrait �
 - **Accès non garanti.** Un lieu peut être fermé, payant ou réservé à certain·es usager·ères. Les horaires sont rarement connus.
 - **Accessibilité peu renseignée.** Le filtre PMR n'affiche que les lieux indiqués comme accessibles. D'autres peuvent l'être sans que ce soit précisé.
 - **Noms et positions approximatifs.** Beaucoup de noms sont calculés d'après la rue ou le lieu public le plus proche.
-- **Chiffres du tableau de bord.** Ils comptent les lieux recensés dans Dolo, pas tous ceux qui existent. Un chiffre bas peut venir d'un recensement incomplet. À l'échelle d'un quartier peu peuplé, un seul équipement suffit à donner une densité élevée.
+- **Chiffres du tableau de bord.** Ils comptent les lieux recensés dans Dolo, pas tous ceux qui existent. Un chiffre bas peut venir d'un recensement incomplet. La densité n'est pas calculée dans les quartiers de moins de 500 habitant·es, affichés en gris.
 - **Sans réseau.** Le fond de carte et la recherche d'adresse ne fonctionnent pas. Votre signalement est gardé puis envoyé à la prochaine ouverture avec connexion, mais sans les photos.
 
 Une question ou une remarque ? Écrivez-nous : {contact}`
@@ -113,7 +113,7 @@ Pour toute question ou demande de suppression : {contact}`
   {
     titre: "Mentions légales",
     texte: `
-## Éditeur
+## Édition
 
 Dolo est une application de {association}, association loi 1901, La Réunion.
 

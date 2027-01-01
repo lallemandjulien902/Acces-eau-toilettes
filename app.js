@@ -777,7 +777,8 @@ function formesCommunes() {
 let typeChaleur = PAR_TYPE.length;            // le dernier choix : tous les équipements
 const mesure = { ile: "nombre", commune: "densite" }; // chaque échelle garde son réglage
 let communeZoom = null;                        // commune affichée en détail, null : toute l'île
-const PETIT = 100;                             // sous ce nombre d'habitant·es, la densité n'a pas de sens
+let quartierZoom = null;                       // code du quartier choisi
+const PETIT = 500;                             // sous ce nombre d'habitant·es, la densité n'a pas de sens
 const VUE_ILE = [-8, -8, 612, 556];
 
 function dansZone(x, y, z) {
@@ -825,27 +826,80 @@ function carteChaleur() {
   const duType = l => typeChaleur === TOUS || PAR_TYPE[typeChaleur][1](l);
   const quoi = n => typeChaleur === TOUS ? (n > 1 ? "équipements" : "équipement") : typeChaleur === 0 ? (n > 1 ? "douches" : "douche") : typeChaleur === 1 ? "toilettes" : n > 1 ? "points d'eau" : "point d'eau";
   const compte = n => n ? `${n} ${quoi(n)}` : `${typeChaleur < 2 ? "Aucune" : "Aucun"} ${quoi(0)}`;
-  const densite = (n, hab) => hab >= PETIT ? n / hab * 1000 : null;
-  const phrase = (n, hab) => hab === null ? "Population inconnue." : hab < PETIT ? `${hab} habitant·es : trop peu pour calculer une densité.`
+  const densite = (n, hab) => hab !== null && hab >= PETIT ? n / hab * 1000 : null;
+  const phrase = (n, hab) => hab === null ? "Population inconnue." : hab < PETIT ? `${nombre(hab)} habitant·es : densité non calculée sous ${PETIT}.`
     : !n ? `${nombre(hab)} habitant·es.` : `${nombre(hab)} habitant·es, soit ${taux(n / hab * 1000)} pour 1 000.`;
 
-  const titre = el("h2", {}), retour = el("button", { className: "b retourile", onclick: () => { communeZoom = null; dessinerCarte(true); } }, "‹ Toute l'île");
+  const titre = el("h2", {}), retour = el("button", { className: "b retourile", onclick: () => { communeZoom = quartierZoom = null; dessinerCarte(true); } }, "‹ Toute l'île");
   const dessin = svg("svg", { class: "chaleur", role: "group" }), legende = el("div", { className: "echelle" });
   const detail = el("div", { className: "detail", role: "status" }), note = el("p", { className: "doux" }), boutonsType = [], boutonsMesure = [];
-  let vue = [...VUE_ILE], jeton = 0;
-  dessin.setAttribute("viewBox", vue.join(" "));
+  let vue = [...VUE_ILE], jeton = 0, mouvement = 0, aCadrer = !!quartierZoom;
 
+  /* Zoom libre dans une commune : deux doigts, glisser, molette ou boutons + et − */
+  const bouton = (texte, nom, action) => el("button", { type: "button", ariaLabel: nom, title: nom, onclick: action }, texte);
+  const plus = bouton("+", "Zoomer", () => zoomer(1.7, true)), moins = bouton("−", "Dézoomer", () => zoomer(1 / 1.7, true));
+  const entiere = el("button", { type: "button", className: "entiere", onclick: () => { quartierZoom = null; cadrer(base(), true); dessinerCarte(false); } }, "‹ Toute la commune");
+  const outils = el("div", { className: "zoomcarte" }, moins, plus), zone = el("div", { className: "zonecarte" }, dessin, entiere, outils);
+  const base = () => communeZoom ? cadre(formesCommunes().find(x => x.nom === communeZoom).boite) : [...VUE_ILE];
+
+  function poser(v) {
+    vue = v;
+    dessin.setAttribute("viewBox", v.join(" "));
+    dessin.querySelectorAll("circle").forEach(c => c.setAttribute("r", v[2] / 130)); // même taille à l'écran
+    const b = base(), zoome = !!communeZoom && v[2] < b[2] * 0.98;
+    dessin.classList.toggle("zoome", zoome); // au repos, le doigt fait défiler la page
+    entiere.hidden = !zoome; outils.hidden = !communeZoom;
+    moins.disabled = !zoome; plus.disabled = v[2] <= b[2] / 39;
+  }
+  // Garde la vue dans la commune, entre l'échelle de la commune et 40 fois plus près
+  function borner([x, y, l, h]) {
+    const b = base(), cx = x + l / 2, cy = y + h / 2;
+    l = Math.min(b[2], Math.max(b[2] / 40, l)); h = l * b[3] / b[2];
+    const dans = (c, d, t, m) => Math.min(d + t - m / 2, Math.max(d + m / 2, c));
+    return [dans(cx, b[0], b[2], l) - l / 2, dans(cy, b[1], b[3], h) - h / 2, l, h];
+  }
+  function zoomer(f, anime, p = { x: vue[0] + vue[2] / 2, y: vue[1] + vue[3] / 2 }) {
+    f = Math.min(f, vue[2] / (base()[2] / 40));
+    cadrer(borner([p.x - (p.x - vue[0]) / f, p.y - (p.y - vue[1]) / f, vue[2] / f, vue[3] / f]), anime);
+  }
   function cadrer(cible, anime) {
-    const depart = [...vue], t0 = performance.now(), moi = jeton;
-    if (!anime || matchMedia("(prefers-reduced-motion: reduce)").matches) { vue = cible; return dessin.setAttribute("viewBox", vue.join(" ")); }
-    setTimeout(() => { if (moi === jeton) { vue = cible; dessin.setAttribute("viewBox", vue.join(" ")); } }, 450); // si l'animation est freinée
+    const depart = [...vue], t0 = performance.now(), m = ++mouvement;
+    if (!anime || matchMedia("(prefers-reduced-motion: reduce)").matches) return poser(cible);
+    setTimeout(() => { if (m === mouvement) poser(cible); }, 450); // si l'animation est freinée
     requestAnimationFrame(function pas(t) {
+      if (m !== mouvement) return;
       const a = Math.min(1, Math.max(0, (t - t0) / 380)), e = 1 - (1 - a) ** 3;
-      vue = depart.map((v, i) => v + (cible[i] - v) * e);
-      dessin.setAttribute("viewBox", vue.join(" "));
-      if (a < 1 && moi === jeton) requestAnimationFrame(pas);
+      poser(depart.map((v, i) => v + (cible[i] - v) * e));
+      if (a < 1) requestAnimationFrame(pas);
     });
   }
+  const doigts = new Map();
+  let glisse = false;
+  const surCarte = (x, y) => new DOMPoint(x, y).matrixTransform(dessin.getScreenCTM().inverse());
+  const milieu = () => { const p = [...doigts.values()]; return { x: somme(p.map(q => q.x)) / p.length, y: somme(p.map(q => q.y)) / p.length, e: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0 }; };
+  dessin.addEventListener("pointerdown", e => {
+    if (!communeZoom) return;
+    if (!doigts.size) glisse = false;
+    if (doigts.size < 2) doigts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+  });
+  dessin.addEventListener("pointermove", e => {
+    const d = doigts.get(e.pointerId);
+    if (!d) return;
+    if (!glisse && doigts.size < 2 && (!dessin.classList.contains("zoome") || Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8)) return;
+    if (!glisse) { glisse = true; try { dessin.setPointerCapture(e.pointerId); } catch {} }
+    const avant = milieu(); d.x = e.clientX; d.y = e.clientY; const apres = milieu();
+    const p = surCarte(avant.x, avant.y), q = surCarte(apres.x, apres.y), f = avant.e && apres.e ? apres.e / avant.e : 1;
+    const l = vue[2] / f, h = vue[3] / f; // le point sous les doigts reste sous les doigts
+    mouvement++;
+    poser(borner([p.x - (q.x - vue[0]) / f, p.y - (q.y - vue[1]) / f, l, h]));
+  });
+  const lever = e => doigts.delete(e.pointerId);
+  for (const t of ["pointerup", "pointercancel", "pointerleave"]) dessin.addEventListener(t, lever);
+  dessin.addEventListener("click", e => { if (glisse) { e.stopPropagation(); glisse = false; } }, true); // fin de glissement, pas un choix
+  dessin.addEventListener("wheel", e => {
+    if (!communeZoom || !(e.ctrlKey || dessin.classList.contains("zoome"))) return;
+    e.preventDefault(); zoomer(Math.exp(-e.deltaY / 400), false, surCarte(e.clientX, e.clientY));
+  }, { passive: false });
   const cadre = ([x0, y0, x1, y1]) => { // même proportion que la carte de l'île, avec une marge
     let l = (x1 - x0) * 1.08, h = (y1 - y0) * 1.08; const r = VUE_ILE[2] / VUE_ILE[3];
     if (l / h > r) h = l / r; else l = h * r;
@@ -867,7 +921,7 @@ function carteChaleur() {
     const contours = svg("g", {}), chiffres = svg("g", { class: "chiffres" });
     for (const f of formesCommunes()) {
       const x = par.get(f.nom) || { v: 0 }, fond = e.fond(x.v), texte = x.v === null ? "–" : d && x.v ? taux(x.v) : String(x.v);
-      contours.append(forme(f.trace, fond, `${f.nom} : ${texte}. Voir les quartiers`, () => { communeZoom = f.nom; dessinerCarte(true); }));
+      contours.append(forme(f.trace, fond, `${f.nom} : ${texte}. Voir les quartiers`, () => { communeZoom = f.nom; quartierZoom = null; dessinerCarte(true); }));
       chiffres.append(svg("text", { x: f.centre[0], y: f.centre[1], "font-size": d ? 20 : 24, fill: TEINTES.indexOf(fond) > 2 ? "#fff" : "#23302e" }, texte));
     }
     dessin.replaceChildren(contours, chiffres);
@@ -880,10 +934,10 @@ function carteChaleur() {
     return svg("g", { class: "points" }, ...liste.map(l => svg("circle", { cx: X(l.longitude), cy: Y(l.latitude), r: large / 130 })));
   }
   function dessinerCommune(quartiers, erreur) {
-    const d = mesure.commune === "densite", f = formesCommunes().find(x => x.nom === communeZoom), large = cadre(f.boite)[2];
+    const d = mesure.commune === "densite", f = formesCommunes().find(x => x.nom === communeZoom), large = vue[2];
     const ici = lieux.filter(l => communeDe(l) === communeZoom && duType(l)), hab = HABITANTS[communeZoom] || null;
     const voisines = svg("g", { class: "voisines" }, ...formesCommunes().filter(x => x !== f)
-      .map(x => forme(x.trace, "#eef2f1", "Voir " + x.nom, () => { communeZoom = x.nom; dessinerCarte(true); })));
+      .map(x => forme(x.trace, "#eef2f1", "Voir " + x.nom, () => { communeZoom = x.nom; quartierZoom = null; dessinerCarte(true); })));
     const resume = () => montrerDetail(communeZoom, ` : ${compte(ici.length).toLowerCase()}. ${phrase(ici.length, hab)}`,
       ici.length ? el("button", { className: "b", onclick: () => voirCommune(communeZoom, ["douche", "toilettes", "point_eau"][typeChaleur] || "tous") }, "Voir la liste") : null);
     if (!quartiers) {
@@ -897,23 +951,34 @@ function carteChaleur() {
     const seul = quartiers.length === 1, rang = parQuartier(communeZoom, quartiers);
     const donnees = quartiers.map(q => {
       const l = rang.get(q.code).filter(duType), h = q.hab ?? (seul ? hab : null);
-      return { q, l, h, v: d ? (h === null ? null : densite(l.length, h)) : l.length };
+      return { q, l, h, v: d ? densite(l.length, h) : l.length };
     });
+    let choisi = null;
     const e = echelle(donnees.map(x => x.v), d), contours = svg("g", {});
     for (const x of donnees) {
       const trace = x.q.zones.map(z => "M" + z.map(([a, b]) => X(a).toFixed(2) + " " + Y(b).toFixed(2)).join("L") + "Z").join("");
-      contours.append(forme(trace, e.fond(x.v), `${x.q.nom} : ${compte(x.l.length)}`, p => {
+      const pts = x.q.zones.flat(), xs = pts.map(p => X(p[0])), ys = pts.map(p => Y(p[1]));
+      const cible = () => { // avec de la marge, pour garder les quartiers voisins en vue
+        const [bx, by, bl, bh] = cadre([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]);
+        return borner([bx - bl * 0.2, by - bh * 0.2, bl * 1.4, bh * 1.4]);
+      };
+      const p = forme(trace, e.fond(x.v), `${x.q.nom} : ${compte(x.l.length)}`, p => { presenter(p); quartierZoom = x.q.code; cadrer(cible(), true); });
+      contours.append(p);
+      if (x.q.code === quartierZoom) choisi = () => { presenter(p); if (aCadrer) cadrer(cible(), false); };
+      function presenter(p) {
         choisir(p);
         montrerDetail(x.q.nom, ` : ${compte(x.l.length).toLowerCase()}. ${phrase(x.l.length, x.h)}`,
           x.l.length ? el("button", { className: "b", onclick: () => montrer(el("h2", {}, x.q.nom), el("p", { className: "doux" }, `${communeZoom}. ${compte(x.l.length)}.`),
             el("div", { className: "lignes" }, ...x.l.map(l => ligne({ l, d: moi ? distance(l) : 0 })))) }, "Voir les lieux") : null);
-      }));
+      }
     }
     dessin.replaceChildren(voisines, contours, points(ici, large));
-    montrerLegende([...e.legende, ...(donnees.some(x => x.v === null) ? [["#dcdcdc", "peu habité"]] : [])]);
-    resume();
-    note.textContent = (seul ? "L'Insee ne découpe pas cette commune en quartiers. " : "Touchez un quartier pour voir ses chiffres. Chaque point est un équipement. ")
-      + (d ? "Dans un quartier peu peuplé, un seul équipement suffit à donner une densité élevée. " : "")
+    montrerLegende([...e.legende, ...(donnees.some(x => x.v === null) ? [["#dcdcdc", donnees.some(x => x.h !== null) ? `moins de ${PETIT} habitant·es` : "population inconnue"]] : [])]);
+    poser(vue);
+    if (choisi) choisi(); else resume();
+    aCadrer = false;
+    note.textContent = (seul ? "L'Insee ne découpe pas cette commune en quartiers. " : "Touchez un quartier pour l'agrandir et voir ses chiffres. Chaque point est un équipement. ")
+      + (d && !seul ? `En gris, moins de ${PETIT} habitant·es : la densité n'y est pas calculée. ` : "")
       + (seul ? `Population : Insee, ${window.POPULATION?.annee}.` : "Quartiers : Iris, Insee et IGN. Population : Insee, 2023.");
   }
   async function dessinerCarte(anime) {
@@ -924,8 +989,8 @@ function carteChaleur() {
     boutonsType.forEach((b, i) => b.setAttribute("aria-pressed", i === typeChaleur));
     boutonsMesure.forEach(([b, m]) => b.setAttribute("aria-pressed", mesure[echelleVue] === m));
     dessin.setAttribute("aria-label", ile ? "Carte de La Réunion par commune" : communeZoom + " : carte par quartier");
-    if (ile) { cadrer([...VUE_ILE], anime); return dessinerIle(); }
-    cadrer(cadre(formesCommunes().find(x => x.nom === communeZoom).boite), anime);
+    if (ile) { if (anime) cadrer([...VUE_ILE], true); return dessinerIle(); }
+    if (anime) cadrer(base(), true);
     let q = null, erreur = false;
     const attente = setTimeout(() => { if (moiJeton === jeton) dessinerCommune(null); }, 60); // déjà en mémoire : pas de clignotement
     try { q = await QUARTIERS.charger(communeZoom); } catch (e) { console.error(e); erreur = true; }
@@ -935,12 +1000,12 @@ function carteChaleur() {
   boutonsType.push(...noms.map((n, i) => el("button", { onclick: () => { typeChaleur = i; dessinerCarte(false); } }, n)));
   boutonsMesure.push(...[["nombre", "Nombre"], ["densite", "Pour 1 000 habitant·es"]].map(([m, t]) =>
     [el("button", { onclick: () => { mesure[communeZoom ? "commune" : "ile"] = m; dessinerCarte(false); } }, t), m]));
-  if (communeZoom) vue = cadre(formesCommunes().find(x => x.nom === communeZoom).boite);
+  poser(base());
   dessinerCarte(false);
   return [el("div", { className: "titrecarte" }, titre, retour),
     el("div", { className: "choixtype", role: "group", ariaLabel: "Type d'équipement" }, ...boutonsType),
     el("div", { className: "choixtype mesure", role: "group", ariaLabel: "Mesure affichée" }, ...boutonsMesure.map(b => b[0])),
-    dessin, detail, legende, note];
+    zone, detail, legende, note];
 }
 function allerBord(i) { pageBord = i; dessinerBord(); $("#bord").scrollTop = 0; }
 function voirCommune(nom, type = "tous") {

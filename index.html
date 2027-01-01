@@ -106,6 +106,10 @@ nav{position:relative}
 .choixtype button{flex:1 1 auto;min-height:42px;padding:4px 8px;border:1px solid var(--trait);border-radius:21px;background:#fff;font-size:.9rem;white-space:nowrap}
 .choixtype button[aria-pressed=true]{background:var(--marque);border-color:var(--marque);color:#fff;font-weight:600}
 .chaleur{display:block;width:100%;height:max(230px,min(90.8vw,500px,calc(100dvh - 500px)));margin:0 auto;border-radius:12px}
+.zonecarte{position:relative}.chaleur{touch-action:pan-y;user-select:none;-webkit-user-select:none}.chaleur.zoome{touch-action:none;cursor:grab}
+.zoomcarte{position:absolute;right:8px;bottom:8px;display:flex;border-radius:10px;overflow:hidden;box-shadow:0 1px 5px #0004}.zoomcarte button{width:44px;height:44px;border:0;background:#fff;color:#23302e;font-size:1.4rem;line-height:1}.zoomcarte button+button{border-left:1px solid var(--trait)}.zoomcarte button:disabled{color:#a9b5b2}
+.entiere{position:absolute;left:8px;top:8px;min-height:44px;padding:4px 14px;border:0;border-radius:10px;background:#fff;color:#23302e;font-weight:600;box-shadow:0 1px 5px #0004}
+.zonecarte [hidden]{display:none}
 .chaleur.ile{height:max(250px,min(83vw,500px,calc(100dvh - 436px)))}
 .chaleur path{stroke:#6b8a84;stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer;outline:none}
 .chaleur path.choisie,.chaleur path:focus-visible{stroke:#23302e;stroke-width:3}
