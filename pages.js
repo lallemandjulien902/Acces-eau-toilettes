@@ -135,6 +135,8 @@ Recherche d'adresse et limites des communes : IGN
 
 Population des communes : Insee, populations de référence 2025
 
+Noms des établissements et des parcs : IGN, BD TOPO
+
 Quartiers : Contours Iris, Insee et IGN. Population des quartiers : Insee, recensement 2023
 
 ## Responsabilité

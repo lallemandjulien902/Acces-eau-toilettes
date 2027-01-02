@@ -272,7 +272,7 @@ function ligne({ l, d }) {
   const e = etats[l.id], icone = el("span", { ariaHidden: "true" });
   icone.innerHTML = pin(l); // uniquement du balisage interne, aucun texte du public
   const loin = moi && `à ${d < 1000 ? Math.round(d / 10) * 10 + " m" : (d / 1000).toFixed(1).replace(".", ",") + " km"} de vous`;
-  const detail = [typeUtile(l), cote(l), loin].filter(Boolean).join(", ");
+  const detail = [typeUtile(l), l.precisions?.length <= 60 && l.precisions, cote(l), loin].filter(Boolean).join(", ");
   return el("button", { onclick: () => ouvrir(l) }, icone, el("span", {}, nomDe(l), detail && el("small", {}, detail),
     el("small", {}, e ? `${ETATS[e.etat]}, ${anciennete(e.cree_le)}` : "Aucun signalement")));
 }
@@ -505,7 +505,7 @@ function formulaireLieu(p) {
     el("h2", {}, "Ajouter un lieu"),
     choix("Type", "type", Object.entries(TYPES), true),
     el("label", { className: "lab", htmlFor: "nom" }, "Nom ou repère"),
-    el("input", { type: "text", id: "nom", name: "nom", required: true, maxLength: 120, placeholder: "Ex. : toilettes du parking de la plage" }),
+    el("input", { type: "text", id: "nom", name: "nom", required: true, maxLength: 120, placeholder: "Ex. : lycée, supermarché ou parc, avec son nom" }),
     choix("Accessible en fauteuil roulant ?", "acces_pmr", OUI_NON),
     champPhotos(),
     el("label", { className: "lab", htmlFor: "pre" }, "Précisions (facultatif)"),
@@ -602,7 +602,7 @@ async function rechercher() {
   requete?.abort(); clearTimeout(attenteRecherche);
   if (q.length < 3) { $("#resultats").hidden = true; return; }
   const mots = simple(q).split(/\s+/);
-  const nosLieux = lieux.filter(l => l.nom && mots.every(m => simple(l.nom).includes(m))).slice(0, 4)
+  const nosLieux = lieux.filter(l => l.nom && mots.every(m => simple(`${l.nom} ${l.precisions || ""}`).includes(m))).slice(0, 4)
     .map(l => resultat(l.nom, `Dans Dolo, ${communeDe(l)}`, () => { carte.setView([l.latitude, l.longitude], 18); ouvrir(l); }));
   const montrerResultats = (...n) => { $("#resultats").replaceChildren(...nosLieux, ...n); $("#resultats").hidden = false; };
   montrerResultats(el("li", {}, el("p", {}, "Recherche…")));
