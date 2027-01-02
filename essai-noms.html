@@ -1,16 +1,13 @@
-<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Essai</title><pre id="o">en cours</pre>
+<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Essai</title><pre id="o" style="white-space:pre-wrap">en cours</pre>
 <script src="config.js"></script><script>
-const o=document.querySelector("#o"),C=window.CONFIG;
-(async()=>{try{
+const o=document.querySelector("#o"),C=window.CONFIG,dodo=t=>new Promise(r=>setTimeout(r,t));
+(async()=>{const S=new Map();let log="";try{
  const l=await(await fetch(C.supabaseUrl.replace(/\/rest.*|\/$/,"")+"/rest/v1/lieux?select=id,type,nom,latitude,longitude&order=id&limit=1000",{headers:{apikey:C.supabaseCle}})).json();
- let f=[];for(let s=0;;s+=5000){const r=await fetch("https://data.geopf.fr/wfs/ows?"+new URLSearchParams({SERVICE:"WFS",VERSION:"2.0.0",REQUEST:"GetFeature",TYPENAMES:"BDTOPO_V3:zone_d_activite_ou_d_interet",OUTPUTFORMAT:"application/json",SRSNAME:"EPSG:4326",COUNT:5000,STARTINDEX:s,SORTBY:"cleabs",BBOX:"-21.42,55.18,-20.85,55.86,urn:ogc:def:crs:EPSG::4326"}));if(!r.ok)throw new Error(r.status+await r.text());const j=await r.json();f.push(...j.features);o.textContent="reçu "+f.length;if(j.features.length<5000)break}
- const kx=104000,ky=111000;
- const polys=g=>g.type==="Polygon"?[g.coordinates]:g.type==="MultiPolygon"?g.coordinates:[];
- const dist=(x,y,g)=>{let m=1e9;for(const p of polys(g)){let d=false;const z=p[0];for(let i=0,j=z.length-1;i<z.length;j=i++){const[xi,yi]=z[i],[xj,yj]=z[j];if(yi>y!==yj>y&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)d=!d;const ax=(xi-x)*kx,ay=(yi-y)*ky,bx=(xj-xi)*kx,by=(yj-yi)*ky,t=Math.max(0,Math.min(1,-(ax*bx+ay*by)/(bx*bx+by*by||1)));m=Math.min(m,Math.hypot(ax+t*bx,ay+t*by))}if(d)return 0}return m};
- const res=new Map(),nat={};
- for(const x of f){const p=x.properties;const c=p.categorie+">"+p.nature+">"+(p.nature_detaillee||"");let n=0;
-  l.forEach((q,i)=>{const d=dist(q.longitude,q.latitude,x.geometry);if(d<=35){const k=[p.nature,p.nature_detaillee||"",p.toponyme||"",p.fictif?"F":""].join("|");if(!res.has(k))res.set(k,[]);res.get(k).push(i+(d?"~"+Math.round(d):""));n++}});
-  if(n)nat[c]=(nat[c]||0)+1}
- o.textContent="lieux "+l.length+" zones "+f.length+"\n"+JSON.stringify(nat)+"\n"+[...res].sort().map(([k,v])=>k+" = "+v.join(" ")).join("\n")+"\nFIN";
-}catch(e){o.textContent="ERREUR "+e.message}})();
+ const X=[55.2,55.38,55.5,55.62,55.85],T=[];for(let i=0;i<4;i++)for(const[a,b]of[[-20.85,-21.1],[-21.1,-21.42]])T.push(["supermarket",X[i],a,X[i+1],b]);
+ T.push(["mall",55.2,-20.85,55.85,-21.42],["fuel",55.2,-20.85,55.45,-21.42],["fuel",55.45,-20.85,55.85,-21.42]);
+ for(const[q,...v]of T){const r=await fetch("https://nominatim.openstreetmap.org/search?"+new URLSearchParams({q:"["+q+"]",format:"jsonv2",limit:40,bounded:1,viewbox:v.join(",")}));
+  if(!r.ok){log+=" ARRET "+r.status;break}const j=await r.json();log+=" "+q+":"+j.length;for(const x of j)S.set(x.osm_type+x.osm_id,x);o.textContent=log;await dodo(1600)}
+ const out=[];for(const x of S.values()){const[a,b,c,d]=x.boundingbox.map(Number),v=[];l.forEach((q,i)=>{const dy=Math.max(a-q.latitude,0,q.latitude-b)*111000,dx=Math.max(c-q.longitude,0,q.longitude-d)*104000,m=Math.hypot(dx,dy);if(m<=40)v.push(i+(m?"~"+Math.round(m):""))});if(v.length)out.push(x.type+"|"+x.name+" = "+v.join(" "))}
+ o.textContent=log+"\n"+out.sort().join("\n")+"\nFIN";
+}catch(e){o.textContent=log+" ERREUR "+e.message+" FIN"}})();
 </script>
